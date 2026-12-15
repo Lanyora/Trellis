@@ -1,0 +1,1835 @@
+/* Trellis start page — build-less stylesheet (baseui 0.5.0): base layer.
+ *
+ * Split out of the single 0.4.0 `base.css` (P2-B, pure move: no rule changed):
+ * tokens + reset + typography + scrollbars + `.app` grid + sidebar + nav +
+ * header/search + buttons/inputs + audit + widgets + badges + empty/loading +
+ * modal + toasts + density. The settings window lives in `settings.css`, view
+ * content (items cards / chips / system kv) in `views.css`, and every layout
+ * `@media` block in `responsive.css`.
+ *
+ * Load order (index.html): /api/theme.css -> base.css -> settings.css ->
+ * views.css -> responsive.css. Plain `<link>` chain, no CSS import at-rules, so
+ * the cascade stays explicit and debuggable.
+ *
+ * Colour comes exclusively from the `--trellis-*` variables served by
+ * `/api/theme.css` (http-api.md §3.4). The `trellis-fallback` layer below only
+ * applies when that endpoint is missing: unlayered declarations (the theme
+ * stylesheet) always win over layered ones, so a registered theme owns the
+ * palette without specificity games.
+ *
+ * 0.3.0 shape: the theme still owns colour, but NOT geometry. The theme also
+ * ships legacy `--trellis-radius-*` values (8/14/22px) which are much rounder
+ * than this shell wants, so the UI consumes the flat `--nx-*` scale below
+ * instead. Radii allowed anywhere in the shell: 4 / 6 / 8 / 10 / 12(window);
+ * elevation is allowed only for the settings window, menus and toasts.
+ */
+/* Trellis start page — build-less stylesheet (baseui 0.4.0).
+ *
+ * Colour comes exclusively from the `--trellis-*` variables served by
+ * `/api/theme.css` (http-api.md §3.4). The `trellis-fallback` layer below only
+ * applies when that endpoint is missing: unlayered declarations (the theme
+ * stylesheet) always win over layered ones, so a registered theme owns the
+ * palette without specificity games.
+ *
+ * 0.3.0 shape: the theme still owns colour, but NOT geometry. The theme also
+ * ships legacy `--trellis-radius-*` values (8/14/22px) which are much rounder
+ * than this shell wants, so the UI consumes the flat `--nx-*` scale below
+ * instead. Radii allowed anywhere in this file: 4 / 6 / 8 / 10 / 12(window);
+ * elevation is allowed only for the settings window, menus and toasts.
+ */
+
+@layer trellis-fallback, trellis-app;
+
+@layer trellis-fallback {
+  :root {
+    --trellis-paper: #f5efe3;
+    --trellis-paper-raised: #fffdf7;
+    --trellis-paper-sunken: #ece3d3;
+    --trellis-ink: #221a12;
+    --trellis-ink-soft: #463a2d;
+    --trellis-muted: #7b6c59;
+    --trellis-line: rgba(34, 26, 18, 0.12);
+    --trellis-line-strong: rgba(34, 26, 18, 0.24);
+    --trellis-accent: #b0501c;
+    --trellis-accent-hover: #96430f;
+    --trellis-accent-soft: rgba(176, 80, 28, 0.12);
+    --trellis-accent-ink: #fff9f3;
+    --trellis-ok: #2c7a52;
+    --trellis-ok-soft: rgba(44, 122, 82, 0.12);
+    --trellis-warn: #a5761a;
+    --trellis-warn-soft: rgba(165, 118, 26, 0.14);
+    --trellis-danger: #a83422;
+    --trellis-danger-soft: rgba(168, 52, 34, 0.12);
+    --trellis-shadow: 0 1px 2px rgba(34, 26, 18, 0.06), 0 16px 40px -24px rgba(34, 26, 18, 0.45);
+    --trellis-shadow-strong: 0 2px 8px rgba(34, 26, 18, 0.1), 0 36px 72px -32px rgba(34, 26, 18, 0.5);
+    --trellis-font-sans: "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, sans-serif;
+    --trellis-font-mono: "Cascadia Code", "JetBrains Mono", ui-monospace, SFMono-Regular, Consolas, monospace;
+    --trellis-color-scheme: light;
+    --trellis-backdrop: radial-gradient(1100px 560px at 8% -10%, rgba(176, 80, 28, 0.12), transparent 62%),
+      radial-gradient(900px 520px at 96% -4%, rgba(47, 107, 122, 0.12), transparent 58%);
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --trellis-paper: #14110d;
+      --trellis-paper-raised: #1d1913;
+      --trellis-paper-sunken: #0e0c09;
+      --trellis-ink: #f4ecdc;
+      --trellis-ink-soft: #d9cdb9;
+      --trellis-muted: #a4937c;
+      --trellis-line: rgba(244, 236, 220, 0.13);
+      --trellis-line-strong: rgba(244, 236, 220, 0.26);
+      --trellis-accent: #e58a4c;
+      --trellis-accent-hover: #f09a5d;
+      --trellis-accent-soft: rgba(229, 138, 76, 0.16);
+      --trellis-accent-ink: #1a120a;
+      --trellis-ok: #6cc79b;
+      --trellis-ok-soft: rgba(108, 199, 155, 0.14);
+      --trellis-warn: #e0b463;
+      --trellis-warn-soft: rgba(224, 180, 99, 0.16);
+      --trellis-danger: #f08e78;
+      --trellis-danger-soft: rgba(240, 142, 120, 0.16);
+      --trellis-shadow: 0 1px 2px rgba(0, 0, 0, 0.4), 0 18px 44px -26px rgba(0, 0, 0, 0.9);
+      --trellis-shadow-strong: 0 2px 10px rgba(0, 0, 0, 0.5), 0 40px 80px -36px rgba(0, 0, 0, 0.95);
+      --trellis-color-scheme: dark;
+      --trellis-backdrop: radial-gradient(1100px 560px at 8% -10%, rgba(229, 138, 76, 0.14), transparent 62%),
+        radial-gradient(900px 520px at 96% -4%, rgba(64, 132, 149, 0.16), transparent 58%);
+    }
+  }
+}
+
+/* ── flat design tokens (0.3.0) ───────────────────────────────────────────── */
+
+:root {
+  /* The only radius scale the UI may use: window 12 / card 8 / control 6 / chip 4. */
+  --nx-r-sm: 4px;
+  --nx-r-md: 6px;
+  --nx-r-lg: 8px;
+  --nx-r-xl: 10px;
+  --nx-r-window: 12px;
+
+  /* Flat surfaces use a hairline, never elevation. */
+  --nx-hairline: 1px solid color-mix(in srgb, var(--trellis-line) 70%, transparent);
+  --nx-hairline-strong: 1px solid var(--trellis-line-strong);
+
+  /* The only three allowed elevations: settings window, menus/popovers, toasts. */
+  --nx-shadow: 0 24px 64px -32px color-mix(in srgb, var(--trellis-ink) 55%, transparent);
+  --nx-shadow-soft: 0 12px 32px -22px color-mix(in srgb, var(--trellis-ink) 45%, transparent);
+
+  /* Selection = a neutral tint, never an accent fill (reference screenshots). */
+  --nx-tint: color-mix(in srgb, var(--trellis-ink) 5%, transparent);
+  --nx-tint-strong: color-mix(in srgb, var(--trellis-ink) 9%, transparent);
+
+  /* Shell surfaces: sidebar sinks one step below the paper content plane. Both
+     surfaces stay translucent (baseui 0.7.0) so a theme/user background image
+     painted by .bg-layer remains visible behind the content; dialogs keep the
+     opaque --trellis-paper-raised surface. */
+  --nx-sidebar-bg: color-mix(in srgb, var(--trellis-paper) 78%, transparent);
+  --nx-content-bg: color-mix(in srgb, var(--trellis-paper) 86%, transparent);
+  --nx-header-bg: color-mix(in srgb, var(--trellis-paper) 90%, transparent);
+  --nx-backdrop-opacity: 0.55;
+  --nx-ease: 140ms ease;
+
+  --shell-sidebar-w: 264px;
+}
+
+/* ── base ─────────────────────────────────────────────────────────────────── */
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  color-scheme: var(--trellis-color-scheme, light);
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  height: 100vh;
+  overflow: hidden;
+  font-family: var(--trellis-font-sans);
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--trellis-ink);
+  background-color: var(--trellis-paper);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+/* Theme-owned backdrop, deliberately quieter than 0.2.0: one paint, reduced
+   opacity (a var, not a hard-coded colour), no blur and no extra glass layer. */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background-image: var(--trellis-backdrop);
+  background-attachment: fixed;
+  opacity: var(--nx-backdrop-opacity);
+}
+
+::selection {
+  background: var(--trellis-accent-soft);
+  color: var(--trellis-ink);
+}
+
+:focus-visible {
+  outline: 2px solid var(--trellis-accent);
+  outline-offset: 2px;
+  border-radius: var(--nx-r-sm);
+}
+
+[hidden] {
+  display: none !important;
+}
+
+h1,
+h2,
+h3,
+p,
+dl,
+dd {
+  margin: 0;
+}
+
+h1 {
+  font-size: 18px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+}
+
+h2 {
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+code,
+kbd,
+pre {
+  font-family: var(--trellis-font-mono);
+}
+
+a {
+  color: var(--trellis-accent);
+  text-decoration: none;
+}
+
+a:hover {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+
+input[type="radio"],
+input[type="checkbox"] {
+  accent-color: var(--trellis-accent);
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.skip-link {
+  position: fixed;
+  top: 8px;
+  left: 8px;
+  z-index: 100;
+  padding: 7px 12px;
+  border-radius: var(--nx-r-md);
+  background: var(--trellis-paper-raised);
+  color: var(--trellis-ink);
+  box-shadow: var(--nx-shadow-soft);
+  transform: translateY(-160%);
+  transition: transform 160ms ease;
+}
+
+.skip-link:focus-visible {
+  transform: translateY(0);
+}
+
+.muted {
+  color: var(--trellis-muted);
+}
+
+.small {
+  font-size: 12px;
+}
+
+.spacer {
+  flex: 1 1 auto;
+}
+
+/* ── background image layer (baseui 0.7.0) ────────────────────────────────── */
+/*
+ * One fixed layer between the theme backdrop (body::before, z-index 0) and the
+ * app shell (#app, z-index 1) — content stays on top by construction. The image
+ * itself is a token: the active theme may set --trellis-bg-image, the user may
+ * override it with an imported file; opacity / blur / position come from the
+ * appearance settings (bootstrap prefs.background). `none` = no image at all.
+ */
+
+.bg-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background-image: var(--trellis-bg-image, none);
+  background-position: var(--trellis-bg-position, center);
+  background-size: cover;
+  background-repeat: no-repeat;
+  opacity: var(--trellis-bg-opacity, 0.35);
+  filter: blur(var(--trellis-bg-blur, 0px));
+  /* Blur pulls pixels in from the edges; a tiny overscan hides the seam. */
+  transform: scale(1.03);
+  transition: opacity var(--nx-ease), filter var(--nx-ease);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bg-layer {
+    transition: none;
+  }
+}
+
+/* ── app shell: one sidebar + one content column ──────────────────────────── */
+
+.app {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: var(--shell-sidebar-w) minmax(0, 1fr);
+  width: 100%;
+  height: 100vh;
+  transition: grid-template-columns 160ms ease;
+  /* User-preferred expanded width (baseui 0.5.0). JS writes ONLY this variable
+     as an inline style; `--shell-sidebar-w` stays a computed two-level mapping
+     below, so an inline width can never override the collapsed (64px) / hidden
+     (0px) states. */
+  --sidebar-w: 264px;
+}
+
+.app[data-sidebar="expanded"] {
+  --shell-sidebar-w: var(--sidebar-w, 264px);
+}.app[data-sidebar="collapsed"] {
+  --shell-sidebar-w: 64px;
+}
+
+.app[data-sidebar="hidden"] {
+  --shell-sidebar-w: 0px;
+}
+
+.app[data-sidebar="hidden"] .sidebar {
+  display: none;
+}
+
+/* The hidden sidebar is out of flow, so the shell must span both grid columns:
+   auto-placement would otherwise drop it into the first (0px) track and the
+   content column would be zero-width. */
+.app[data-sidebar="hidden"] .shell {
+  grid-column: 1 / -1;
+}
+
+/* ── sidebar drag handle + narrow-screen scrim (baseui 0.5.0) ─────────────── */
+
+/* 8px grab strip centred on the sidebar/content boundary. It follows the
+   computed `--shell-sidebar-w`, so the collapsed rail (64px) and the hidden
+   state (0px) never expose it; `responsive.css` hides it below 620px too. */
+.shell-resizer {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: var(--shell-sidebar-w);
+  z-index: 30;
+  display: none;
+  width: 8px;
+  transform: translateX(-4px);
+  border: 0;
+  background: transparent;
+  cursor: col-resize;
+  touch-action: none;
+  /* Follow the 160ms grid animation for keyboard steps; the drag path pins it. */
+  transition: left 160ms ease;
+}
+
+.app[data-sidebar="expanded"] .shell-resizer {
+  display: block;
+}
+
+.app[data-resizing="true"] .shell-resizer {
+  transition: none;
+}
+
+/* The hairline only appears on hover/focus/drag: no permanent divider line. */
+.shell-resizer::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  width: 1px;
+  transform: translateX(-50%);
+  background: transparent;
+  transition: background var(--nx-ease);
+}
+
+.shell-resizer:hover::after,
+.shell-resizer:focus-visible::after,
+.app[data-resizing="true"] .shell-resizer::after {
+  background: var(--trellis-accent);
+}
+
+.shell-resizer:focus-visible {
+  outline: 2px solid var(--trellis-accent);
+  outline-offset: -2px;
+}
+
+/* While a drag is in flight: no width animation and no text selection anywhere.
+   Pointer capture keeps the move/up events on the handle itself. */
+.app[data-resizing="true"] {
+  transition: none;
+  user-select: none;
+  -webkit-user-select: none;
+  cursor: col-resize;
+}
+
+.app[data-resizing="true"] * {
+  user-select: none;
+  -webkit-user-select: none;
+  cursor: col-resize;
+}
+
+/* Narrow-screen overlay scrim (`<620px` + expanded, see responsive.css). */
+.sidebar-scrim {
+  position: absolute;
+  inset: 0;
+  z-index: 35;
+  display: none;
+  background: color-mix(in srgb, var(--trellis-ink) 34%, transparent);
+  cursor: pointer;
+}
+
+/* ── sidebar ──────────────────────────────────────────────────────────────── */
+
+.sidebar {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  background: var(--nx-sidebar-bg);
+  border-right: var(--nx-hairline);
+}
+
+.sidebar__brand {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 0 0 auto;
+  height: 56px;
+  padding: 0 10px 0 12px;
+}
+
+.brand__mark {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  flex: 0 0 auto;
+  border-radius: var(--nx-r-md);
+  color: var(--trellis-accent-ink);
+  background: linear-gradient(150deg, var(--trellis-accent), var(--trellis-accent-hover));
+}
+
+/* baseui 0.7.0: a registered brand mark replaces the built-in glyph and its
+   accent badge; the container keeps the sidebar geometry. */
+.brand__mark[data-custom-mark="true"] {
+  background: none;
+}
+
+.brand__mark img {
+  width: 20px;
+  height: 20px;
+  object-fit: contain;
+  border-radius: inherit;
+}
+
+.brand__name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13.5px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+}
+
+.brand__version {
+  flex: 0 0 auto;
+  padding: 0 5px;
+  border: var(--nx-hairline);
+  border-radius: var(--nx-r-sm);
+  color: var(--trellis-muted);
+  font-size: 10px;
+  font-variant-numeric: tabular-nums;
+  line-height: 16px;
+}
+
+.sidebar__toggle {
+  margin-left: auto;
+  flex: 0 0 auto;
+  width: 26px;
+  height: 26px;
+}
+
+.icon-when-collapsed {
+  display: none;
+}
+
+.sidebar__primary {
+  flex: 0 0 auto;
+  padding: 0 10px 6px;
+}
+
+.sidebar__search {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  width: 100%;
+  height: 34px;
+  padding: 0 8px;
+  border: var(--nx-hairline);
+  border-radius: var(--nx-r-lg);
+  background: color-mix(in srgb, var(--trellis-paper-raised) 70%, transparent);
+  color: var(--trellis-ink-soft);
+  font-size: 13px;
+  cursor: pointer;
+  transition: background var(--nx-ease), color var(--nx-ease), border-color var(--nx-ease);
+}
+
+.sidebar__search:hover {
+  border-color: var(--trellis-line-strong);
+  background: var(--nx-tint);
+  color: var(--trellis-ink);
+}
+
+/* ── nav projection ──────────────────────────────────────────────────────── */
+
+.shell-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 6px 8px 8px;
+}
+
+.shell-nav__title {
+  padding: 8px 8px 4px;
+  color: var(--trellis-muted);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.shell-nav__item {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  height: 32px;
+  padding: 0 9px;
+  border: 0;
+  border-radius: var(--nx-r-md);
+  background: transparent;
+  color: var(--trellis-ink-soft);
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+  transition: background var(--nx-ease), color var(--nx-ease);
+}
+
+.shell-nav__item:hover {
+  background: var(--nx-tint);
+  color: var(--trellis-ink);
+}
+
+.shell-nav__item[aria-current="page"] {
+  background: var(--nx-tint-strong);
+  color: var(--trellis-ink);
+  font-weight: 600;
+}
+
+.shell-nav__icon {
+  display: grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  flex: 0 0 auto;
+  opacity: 0.72;
+}
+
+.shell-nav__icon svg {
+  width: 16px;
+  height: 16px;
+}
+
+.shell-nav__label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.shell-nav__empty {
+  padding: 10px 8px;
+  color: var(--trellis-muted);
+  font-size: 12px;
+}
+
+/* sidebar widgets (documented `sidebar.bottom` slot) */
+
+.slot--sidebar {
+  display: grid;
+  gap: 8px;
+  flex: 0 0 auto;
+  max-height: 40vh;
+  overflow-y: auto;
+  padding: 4px 8px 8px;
+}
+
+/* ── sidebar footer: connection dot + settings ───────────────────────────── */
+
+.sidebar__footer {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 1px 8px;
+  flex: 0 0 auto;
+  padding: 8px 10px;
+  border-top: var(--nx-hairline);
+}
+
+.sidebar__status {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  grid-column: 1;
+  grid-row: 1;
+  color: var(--trellis-muted);
+  font-size: 11.5px;
+}
+
+.sidebar__status-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sidebar__settings {
+  grid-column: 2;
+  grid-row: 1;
+  justify-self: end;
+  width: 28px;
+  height: 28px;
+}
+
+/* collapsed: 64px icon rail */
+
+.app[data-sidebar="collapsed"] .sidebar__brand {
+  gap: 6px;
+  padding: 0 8px;
+}
+
+.app[data-sidebar="collapsed"] .brand__name,
+.app[data-sidebar="collapsed"] .brand__version,
+.app[data-sidebar="collapsed"] .sidebar__primary,
+.app[data-sidebar="collapsed"] .shell-nav__title,
+.app[data-sidebar="collapsed"] .shell-nav__label,
+.app[data-sidebar="collapsed"] .sidebar__status-text,
+.app[data-sidebar="collapsed"] .slot--sidebar {
+  display: none;
+}
+
+.app[data-sidebar="collapsed"] .sidebar__toggle {
+  width: 22px;
+  height: 22px;
+  border-radius: var(--nx-r-sm);
+}
+
+.app[data-sidebar="collapsed"] .icon-when-expanded {
+  display: none;
+}
+
+.app[data-sidebar="collapsed"] .icon-when-collapsed {
+  display: block;
+}
+
+.app[data-sidebar="collapsed"] .shell-nav {
+  align-items: center;
+  padding: 6px 0;
+}
+
+.app[data-sidebar="collapsed"] .shell-nav__item {
+  justify-content: center;
+  gap: 0;
+  width: 40px;
+  height: 34px;
+  margin: 0 auto;
+  padding: 0;
+}
+
+.app[data-sidebar="collapsed"] .shell-nav__icon {
+  opacity: 0.85;
+}
+
+.app[data-sidebar="collapsed"] .sidebar__footer {
+  grid-template-columns: 1fr;
+  justify-items: center;
+  padding: 8px 0;
+}
+
+.app[data-sidebar="collapsed"] .sidebar__status {
+  grid-column: 1;
+  grid-row: 1;
+  justify-content: center;
+}
+
+.app[data-sidebar="collapsed"] .sidebar__settings {
+  grid-column: 1;
+  grid-row: 2;
+  justify-self: center;
+}
+
+/* ── content column ──────────────────────────────────────────────────────── */
+
+.shell {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  height: 100vh;
+  overflow: hidden;
+  /* baseui 0.8.0: the content surface paints on `#shell-main` itself so a
+     view-level palette can tint it without double-compositing translucency.
+     The column itself is transparent. */
+  background: transparent;
+}
+
+/* View palette scope (baseui 0.8.0, `register_view(..., scope:"main")`).
+   The shell paints the view's --trellis-* tokens on #shell-main; re-derive the
+   content-surface tokens here so the palette actually tints cards/borders while
+   the sidebar and the content header keep the page-level theme. With no view
+   palette these resolve to exactly the :root values (no visual change). */
+#shell-main {
+  background: color-mix(in srgb, var(--trellis-paper) 86%, transparent);
+  --nx-content-bg: color-mix(in srgb, var(--trellis-paper) 86%, transparent);
+  --nx-hairline: 1px solid color-mix(in srgb, var(--trellis-line) 70%, transparent);
+  --nx-hairline-strong: 1px solid var(--trellis-line-strong);
+  --nx-tint: color-mix(in srgb, var(--trellis-ink) 5%, transparent);
+  --nx-tint-strong: color-mix(in srgb, var(--trellis-ink) 9%, transparent);
+}
+
+.content-header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex: 0 0 auto;
+  height: 46px;
+  padding: 0 16px;
+  border-bottom: var(--nx-hairline);
+  background: var(--nx-header-bg);
+}
+
+.app[data-sidebar="hidden"] .content-header {
+  padding-left: 60px;
+}
+
+.content-header__title {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+  flex: 0 1 auto;
+}
+
+.content-header__title h1 {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.content-header__subtitle {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--trellis-muted);
+  font-size: 12px;
+}
+
+.content-header__actions {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  margin-left: auto;
+  flex: 0 0 auto;
+}
+
+/* Unified 28x28 / 16px icon buttons: no default outline, hover is a tint only. */
+.content-header__actions .icon-btn {
+  width: 28px;
+  height: 28px;
+}
+
+.content-header__actions .icon-btn svg {
+  width: 16px;
+  height: 16px;
+}
+
+.sidebar-show {
+  position: absolute;
+  top: 5px;
+  left: 12px;
+  z-index: 15;
+  display: none;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: var(--nx-hairline);
+  border-radius: var(--nx-r-md);
+  background: var(--trellis-paper-raised);
+  color: var(--trellis-muted);
+  cursor: pointer;
+}
+
+.sidebar-show:hover {
+  border-color: var(--trellis-line-strong);
+  color: var(--trellis-ink);
+}
+
+.app[data-sidebar="hidden"] .sidebar-show {
+  display: grid;
+}
+
+/* ── compact header search: one container + one primary action ───────────── */
+
+.search {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 0 1 clamp(260px, 34vw, 460px);
+  min-width: 0;
+}
+
+/* The only bordered/search surface: engine text + input + shortcut hint. */
+.search__field {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 30px;
+  padding: 0 5px 0 7px;
+  border: var(--nx-hairline);
+  border-radius: var(--nx-r-md);
+  background: color-mix(in srgb, var(--trellis-paper-raised) 74%, transparent);
+  transition: border-color var(--nx-ease);
+}
+
+/* Focus only swaps the hairline colour: no glow ring on the shell. */
+.search__field:focus-within {
+  border-color: var(--trellis-accent);
+}
+
+.search__engine {
+  position: relative;
+  flex: 0 0 auto;
+}
+
+.search__engine-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  max-width: 11ch;
+  height: 26px;
+  padding: 0 2px;
+  border: 0;
+  border-radius: var(--nx-r-sm);
+  background: transparent;
+  color: var(--trellis-muted);
+  font-size: 12px;
+  cursor: pointer;
+  transition: color var(--nx-ease);
+}
+
+.search__engine-btn:hover {
+  color: var(--trellis-ink);
+}
+
+.search__engine-btn span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.chev {
+  flex: 0 0 auto;
+  opacity: 0.65;
+}
+
+.engine-menu {
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 0;
+  z-index: 40;
+  width: min(320px, 78vw);
+  max-height: 340px;
+  overflow: auto;
+  margin: 0;
+  padding: 4px;
+  list-style: none;
+  border: var(--nx-hairline-strong);
+  border-radius: var(--nx-r-md);
+  background: var(--trellis-paper-raised);
+  box-shadow: var(--nx-shadow-soft);
+}
+
+.engine-menu__group {
+  padding: 7px 8px 3px;
+  color: var(--trellis-muted);
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.engine-menu__item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 7px 8px;
+  border: 0;
+  border-radius: var(--nx-r-sm);
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+}
+
+.engine-menu__item > span {
+  display: grid;
+  gap: 1px;
+  min-width: 0;
+}
+
+.engine-menu__item:hover,
+.engine-menu__item[aria-selected="true"] {
+  background: var(--nx-tint);
+}
+
+.engine-menu__item strong {
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.engine-menu__item small {
+  display: block;
+  color: var(--trellis-muted);
+  font-size: 11.5px;
+}
+
+.engine-menu__item .badge {
+  margin-left: auto;
+}
+
+.search__input {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 100%;
+  padding: 0 2px;
+  border: 0;
+  background: transparent;
+  font-size: 12.5px;
+  outline: none;
+}
+
+.search__input::placeholder {
+  color: var(--trellis-muted);
+  opacity: 0.9;
+}
+
+.search__kbd {
+  flex: 0 0 auto;
+  padding: 0 2px;
+  color: var(--trellis-muted);
+  font-size: 10.5px;
+  line-height: 16px;
+  pointer-events: none;
+}
+
+.search__submit {
+  flex: 0 0 auto;
+  height: 30px;
+  padding: 0 13px;
+  border-radius: var(--nx-r-md);
+  font-size: 12.5px;
+}
+
+/* ── buttons / inputs ─────────────────────────────────────────────────────── */
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 12px;
+  border: 1px solid transparent;
+  border-radius: var(--nx-r-md);
+  background: transparent;
+  color: var(--trellis-ink-soft);
+  font-size: 13px;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background var(--nx-ease), color var(--nx-ease), border-color var(--nx-ease);
+}
+
+.btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.btn--primary {
+  background: var(--trellis-accent);
+  color: var(--trellis-accent-ink);
+}
+
+.btn--primary:hover:not(:disabled) {
+  background: var(--trellis-accent-hover);
+}
+
+.btn--ghost {
+  border-color: var(--nx-hairline);
+  background: color-mix(in srgb, var(--trellis-paper-raised) 70%, transparent);
+}
+
+.btn--ghost:hover:not(:disabled) {
+  border-color: var(--trellis-line-strong);
+  color: var(--trellis-ink);
+  background: var(--nx-tint);
+}
+
+.btn--quiet {
+  color: var(--trellis-muted);
+}
+
+.btn--quiet:hover:not(:disabled) {
+  color: var(--trellis-ink);
+  background: var(--nx-tint);
+}
+
+.btn--danger {
+  color: var(--trellis-danger);
+  border-color: color-mix(in srgb, var(--trellis-danger) 40%, transparent);
+}
+
+.btn--danger:hover:not(:disabled) {
+  background: var(--trellis-danger-soft);
+}
+
+.btn--sm {
+  height: 26px;
+  padding: 0 9px;
+  font-size: 12px;
+  border-radius: var(--nx-r-md);
+}
+
+.icon-btn {
+  display: inline-grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: var(--nx-r-md);
+  background: transparent;
+  color: var(--trellis-muted);
+  cursor: pointer;
+  transition: background var(--nx-ease), color var(--nx-ease);
+}
+
+.icon-btn:hover {
+  background: var(--nx-tint);
+  color: var(--trellis-ink);
+}
+
+.link-btn {
+  padding: 2px;
+  border: 0;
+  background: none;
+  color: var(--trellis-accent);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.link-btn:hover {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.input,
+.select,
+.textarea {
+  width: 100%;
+  height: 30px;
+  padding: 0 9px;
+  border: var(--nx-hairline);
+  border-radius: var(--nx-r-md);
+  background: var(--trellis-paper-raised);
+  color: var(--trellis-ink);
+  font-size: 13px;
+  transition: border-color var(--nx-ease), box-shadow var(--nx-ease);
+}
+
+.textarea {
+  height: auto;
+  min-height: 88px;
+  padding: 7px 9px;
+  resize: vertical;
+  font-family: var(--trellis-font-mono);
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+
+.input:focus,
+.select:focus,
+.textarea:focus {
+  outline: none;
+  border-color: var(--trellis-accent);
+  box-shadow: 0 0 0 2px var(--trellis-accent-soft);
+}
+
+.input--compact {
+  height: 28px;
+  padding: 0 9px 0 28px;
+  font-size: 12.5px;
+}
+
+.input-affix {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.input-affix svg {
+  position: absolute;
+  left: 9px;
+  color: var(--trellis-muted);
+  pointer-events: none;
+}
+
+.field {
+  display: grid;
+  gap: 5px;
+}
+
+.field > label,
+.field__label {
+  color: var(--trellis-ink-soft);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.field__hint {
+  color: var(--trellis-muted);
+  font-size: 11.5px;
+}
+
+.field__error {
+  color: var(--trellis-danger);
+  font-size: 11.5px;
+}
+
+.field-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 12px;
+}
+
+.field-inline {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* switch (track radius stays a finite token: full-pill radii are banned on controls) */
+
+.switch {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  color: var(--trellis-ink-soft);
+  font-size: 12.5px;
+}
+
+.switch input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+}
+
+/* Locked switch (0.8.1): the only enabled UI provider cannot be disabled. */
+.switch--locked {
+  cursor: not-allowed;
+  color: var(--trellis-muted);
+}
+
+.switch--locked .switch__track {
+  opacity: 0.55;
+}
+
+.switch input:disabled + .switch__track {
+  cursor: not-allowed;
+}
+
+.switch__track {
+  position: relative;
+  width: 36px;
+  height: 20px;
+  border: var(--nx-hairline);
+  border-radius: var(--nx-r-xl);
+  background: var(--trellis-paper-sunken);
+  transition: background var(--nx-ease), border-color var(--nx-ease);
+}
+
+.switch__track::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--trellis-paper-raised);
+  transition: transform 160ms ease;
+}
+
+.switch input:checked + .switch__track {
+  background: var(--trellis-accent);
+  border-color: var(--trellis-accent);
+}
+
+.switch input:checked + .switch__track::after {
+  transform: translateX(16px);
+  background: var(--trellis-accent-ink);
+}
+
+.switch input:focus-visible + .switch__track {
+  outline: 2px solid var(--trellis-accent);
+  outline-offset: 2px;
+}
+
+/* segmented control */
+
+.segmented {
+  display: inline-flex;
+  gap: 2px;
+  padding: 2px;
+  justify-self: start;
+  border: var(--nx-hairline);
+  border-radius: var(--nx-r-md);
+  background: var(--nx-tint);
+}
+
+.segmented button {
+  padding: 4px 11px;
+  border: 0;
+  border-radius: var(--nx-r-sm);
+  background: transparent;
+  color: var(--trellis-muted);
+  font-size: 12px;
+  cursor: pointer;
+  transition: background var(--nx-ease), color var(--nx-ease);
+}
+
+.segmented button[aria-pressed="true"] {
+  background: var(--trellis-paper-raised);
+  color: var(--trellis-ink);
+}
+
+/* ── audit / contribution errors ─────────────────────────────────────────── */
+
+.shell-audit {
+  display: grid;
+  gap: 6px;
+  flex: 0 0 auto;
+  padding: 8px 16px 0;
+}
+
+.shell-audit__item,
+.contrib-error {
+  padding: 8px 12px;
+  border: var(--nx-hairline);
+  border-left: 3px solid var(--trellis-warn);
+  border-radius: var(--nx-r-md);
+  background: var(--trellis-warn-soft);
+  color: var(--trellis-ink);
+}
+
+.shell-audit__title,
+.contrib-error__title {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.shell-audit__list {
+  margin: 4px 0 0;
+  padding-left: 18px;
+  font-size: 12px;
+}
+
+.shell-audit__detail {
+  margin: 4px 0 0;
+  color: var(--trellis-ink-soft);
+  font-size: 12px;
+}
+
+.contrib-error {
+  display: grid;
+  gap: 4px;
+  border-left-color: var(--trellis-danger);
+  background: var(--trellis-danger-soft);
+}
+
+.contrib-error__detail {
+  margin: 0;
+  color: var(--trellis-ink-soft);
+  font-size: 11.5px;
+  font-family: var(--trellis-font-mono);
+  overflow-wrap: anywhere;
+}
+
+/* ── widgets (slot contributions) ────────────────────────────────────────── */
+
+.slot {
+  display: grid;
+  gap: 8px;
+}
+
+.slot--top {
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+}
+
+.section-head__tools .input-affix {
+  width: 190px;
+}
+
+.widget {
+  min-width: 0;
+  padding: 10px 11px;
+  border: var(--nx-hairline);
+  border-radius: var(--nx-r-lg);
+  background: color-mix(in srgb, var(--trellis-paper-raised) 62%, transparent);
+}
+
+.widget__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.widget__title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--trellis-muted);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.widget__body {
+  min-width: 0;
+  color: var(--trellis-ink-soft);
+  font-size: 12.5px;
+}
+
+.widget__body > :first-child {
+  margin-top: 0;
+}
+
+.widget__error {
+  color: var(--trellis-danger);
+  font-size: 11.5px;
+}
+
+/* ── badges / dots / code ────────────────────────────────────────────────── */
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 6px;
+  border: var(--nx-hairline);
+  border-radius: var(--nx-r-sm);
+  background: var(--nx-tint);
+  color: var(--trellis-muted);
+  font-size: 10.5px;
+  font-weight: 500;
+  letter-spacing: 0.03em;
+  white-space: nowrap;
+}
+
+.badge--ok {
+  color: var(--trellis-ok);
+  background: var(--trellis-ok-soft);
+  border-color: color-mix(in srgb, var(--trellis-ok) 35%, transparent);
+}
+
+.badge--warn {
+  color: var(--trellis-warn);
+  background: var(--trellis-warn-soft);
+  border-color: color-mix(in srgb, var(--trellis-warn) 35%, transparent);
+}
+
+.badge--danger {
+  color: var(--trellis-danger);
+  background: var(--trellis-danger-soft);
+  border-color: color-mix(in srgb, var(--trellis-danger) 35%, transparent);
+}
+
+.badge--accent {
+  color: var(--trellis-accent);
+  background: var(--trellis-accent-soft);
+  border-color: color-mix(in srgb, var(--trellis-accent) 35%, transparent);
+}
+
+.dot {
+  width: 8px;
+  height: 8px;
+  flex: 0 0 auto;
+  border-radius: 50%;
+  background: var(--trellis-muted);
+  box-shadow: 0 0 0 3px var(--nx-tint);
+}
+
+.dot[data-tone="ok"] {
+  background: var(--trellis-ok);
+  box-shadow: 0 0 0 3px var(--trellis-ok-soft);
+}
+
+.dot[data-tone="warn"] {
+  background: var(--trellis-warn);
+  box-shadow: 0 0 0 3px var(--trellis-warn-soft);
+}
+
+.dot[data-tone="danger"] {
+  background: var(--trellis-danger);
+  box-shadow: 0 0 0 3px var(--trellis-danger-soft);
+}
+
+.dot[data-tone="busy"] {
+  background: var(--trellis-accent);
+  box-shadow: 0 0 0 3px var(--trellis-accent-soft);
+  animation: pulse 1.4s ease-in-out infinite;
+}
+
+@keyframes pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.35;
+  }
+}
+
+.code {
+  padding: 1px 5px;
+  border-radius: var(--nx-r-sm);
+  background: var(--nx-tint);
+  color: var(--trellis-ink-soft);
+  font-family: var(--trellis-font-mono);
+  font-size: 11.5px;
+  overflow-wrap: anywhere;
+}
+
+/* Path rows (baseui 0.8.1): the visible text is a middle-truncated copy of the
+   path, the `title` keeps the full string for hover, and clicking copies it.
+   One folder glyph (`.path-reveal`) is the only action — no second verb. */
+.path-actions {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  max-width: 100%;
+  flex-wrap: nowrap;
+}
+
+.path-value {
+  display: inline-flex;
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: copy;
+  text-align: left;
+}
+
+.path-value .code {
+  display: inline-block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  overflow-wrap: normal;
+}
+
+.path-value:hover .code,
+.path-value:focus-visible .code {
+  background: var(--nx-tint-strong);
+  color: var(--trellis-ink);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.path-reveal {
+  flex: 0 0 auto;
+  margin-left: auto;
+}
+
+/* Plugin identity glyph (baseui 0.8.1): image / builtin inline SVG / letter. */
+.plugin-icon {
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: 20px;
+  height: 20px;
+  overflow: hidden;
+}
+
+.plugin-icon img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.plugin-icon--builtin {
+  color: var(--trellis-accent);
+}
+
+.plugin-icon--builtin svg {
+  width: 100%;
+  height: 100%;
+}
+
+kbd {
+  padding: 0 4px;
+  border: var(--nx-hairline);
+  border-radius: var(--nx-r-sm);
+  background: var(--nx-tint);
+  font-size: 10.5px;
+}
+
+/* ── empty / error / loading ─────────────────────────────────────────────── */
+
+.empty,
+.error-state {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  padding: 36px 18px;
+  border: 1px dashed var(--trellis-line-strong);
+  border-radius: var(--nx-r-lg);
+  color: var(--trellis-muted);
+  text-align: center;
+}
+
+.empty__title,
+.error-state__title {
+  color: var(--trellis-ink);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.empty__hint,
+.error-state__detail {
+  max-width: 46ch;
+  font-size: 12.5px;
+}
+
+.error-state {
+  border-color: color-mix(in srgb, var(--trellis-danger) 35%, transparent);
+  background: var(--trellis-danger-soft);
+}
+
+.error-state__code {
+  color: var(--trellis-danger);
+  font-family: var(--trellis-font-mono);
+  font-size: 11px;
+}
+
+.skeleton {
+  height: 56px;
+  border-radius: var(--nx-r-lg);
+  background: linear-gradient(
+    100deg,
+    var(--trellis-paper-sunken) 20%,
+    color-mix(in srgb, var(--trellis-paper-sunken) 55%, var(--trellis-paper-raised)) 40%,
+    var(--trellis-paper-sunken) 60%
+  );
+  background-size: 220% 100%;
+  animation: shimmer 1.4s linear infinite;
+}
+
+@keyframes shimmer {
+  from {
+    background-position: 120% 0;
+  }
+  to {
+    background-position: -120% 0;
+  }
+}
+
+.spinner {
+  display: inline-block;
+  width: 13px;
+  height: 13px;
+  border: 2px solid var(--trellis-line-strong);
+  border-top-color: var(--trellis-accent);
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* ── modal (deep-link parameter forms; generic, reused next round) ───────── */
+
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  display: grid;
+  place-items: center;
+  padding: 18px;
+  background: color-mix(in srgb, var(--trellis-ink) 28%, transparent);
+  animation: fade-in 140ms ease;
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.modal {
+  display: flex;
+  flex-direction: column;
+  width: min(560px, 100%);
+  max-height: min(84vh, 760px);
+  overflow: hidden;
+  border: var(--nx-hairline);
+  border-radius: var(--nx-r-window);
+  background: var(--trellis-paper-raised);
+  box-shadow: var(--nx-shadow);
+  animation: modal-in 160ms cubic-bezier(0.22, 0.8, 0.36, 1);
+}
+
+.modal--wide {
+  width: min(720px, 100%);
+}
+
+@keyframes modal-in {
+  from {
+    transform: translateY(6px);
+    opacity: 0;
+  }
+  to {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+
+.modal__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 14px 16px 10px;
+  border-bottom: var(--nx-hairline);
+}
+
+.modal__title {
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.modal__desc {
+  margin-top: 3px;
+  color: var(--trellis-muted);
+  font-size: 12px;
+}
+
+.modal__body {
+  display: grid;
+  gap: 10px;
+  padding: 14px 16px;
+  overflow-y: auto;
+}
+
+.modal__foot {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 10px 16px 14px;
+  border-top: var(--nx-hairline);
+  flex-wrap: wrap;
+}
+
+/* ── toasts ───────────────────────────────────────────────────────────────── */
+
+.toasts {
+  position: fixed;
+  right: 16px;
+  bottom: 16px;
+  z-index: 90;
+  display: grid;
+  gap: 6px;
+  width: min(360px, calc(100vw - 32px));
+  pointer-events: none;
+}
+
+.toast {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  gap: 8px;
+  padding: 9px 11px;
+  border: var(--nx-hairline);
+  border-left: 3px solid var(--trellis-accent);
+  border-radius: var(--nx-r-md);
+  background: var(--trellis-paper-raised);
+  box-shadow: var(--nx-shadow-soft);
+  pointer-events: auto;
+  animation: toast-in 160ms ease;
+}
+
+.toast[data-tone="ok"] {
+  border-left-color: var(--trellis-ok);
+}
+.toast[data-tone="warn"] {
+  border-left-color: var(--trellis-warn);
+}
+.toast[data-tone="danger"] {
+  border-left-color: var(--trellis-danger);
+}
+.toast[data-tone="info"] {
+  border-left-color: var(--trellis-accent);
+}
+
+.toast__icon {
+  width: 7px;
+  height: 7px;
+  margin-top: 6px;
+  border-radius: 50%;
+  background: var(--trellis-accent);
+}
+
+.toast[data-tone="ok"] .toast__icon {
+  background: var(--trellis-ok);
+}
+.toast[data-tone="warn"] .toast__icon {
+  background: var(--trellis-warn);
+}
+.toast[data-tone="danger"] .toast__icon {
+  background: var(--trellis-danger);
+}
+
+.toast__message {
+  font-size: 12.5px;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+.toast__detail {
+  margin-top: 2px;
+  color: var(--trellis-muted);
+  font-size: 11.5px;
+  overflow-wrap: anywhere;
+}
+
+@keyframes toast-in {
+  from {
+    transform: translateY(6px);
+    opacity: 0;
+  }
+  to {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+
+/* ── density preference (boot payload `prefs.density`) ───────────────────── */
+
+html[data-density="compact"] body {
+  font-size: 12.5px;
+}
+
+html[data-density="compact"] .shell-view {
+  padding: 12px 16px 22px;
+}
+
+html[data-density="compact"] .card-grid {
+  grid-template-columns: repeat(auto-fill, minmax(168px, 1fr));
+  gap: 6px;
+}
+
+html[data-density="compact"] .item-card {
+  padding: 7px 9px;
+}
+

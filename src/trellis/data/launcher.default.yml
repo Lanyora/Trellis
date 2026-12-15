@@ -1,0 +1,67 @@
+# Trellis — bundled default configuration (lowest layer).
+#
+# Layering (lowest → highest): this file → <home>/launcher.yml (profile) →
+# <home>/launcher.local.yml (user, written by the UI/HTTP API) → CLI flags.
+#
+# The home defaults to ~/.yora/trellis and holds launcher.yml, launcher.local.yml,
+# plugins/, plugin-data/, cache/, runtime/ and logs/ (docs/architecture.md §11.1).
+# Override it with --home PATH, YORA_HOME, or data.home below.
+#
+# Patch rules (docs/architecture.md §7):
+#   * `plugins.<id>` is replaced **as a whole** by a later layer — restate every
+#     field you want to keep; there is no deep merge;
+#   * `disabled` accumulates as a union across layers;
+#   * `insert` appends, a later entry with the same `id` replaces the former;
+#   * `server.*`, `data.*`, `logging.*` are scalar overrides.
+#
+# Anything unknown is rejected (`extra="forbid"`): a typo must fail loudly
+# instead of being silently ignored.
+
+schema_version: 1
+
+server:
+  host: 127.0.0.1        # loopback only — never 0.0.0.0
+  port: 47600            # base port; scanned upward within port_scan_limit
+  port_scan_limit: 100
+  token: null            # optional X-Trellis-Token guard for /api/*
+
+data:
+  home: null             # null = ~/.yora/trellis (override with --home / YORA_HOME)
+  dir: null              # legacy alias of home; kept so old configs keep working
+  portable: null         # null = auto-detect `portable.flag` next to the exe
+
+logging:
+  level: info            # debug | info | warning | error
+  file: true             # also write <home>/logs/launcher.log
+
+disabled: []             # plugin ids to skip at startup
+
+insert: []               # extra plugin entries: [{id, module, config}]
+
+plugins:
+  baseui:
+    # baseui 0.8.0: 主题与明暗模式统一由 core.themes 管理（旧的 theme/mode
+    # 键仍被接受但忽略，避免旧配置启动失败）。
+    show_system: true      # 关闭后不再注册内置「系统」视图（集成包自带视图时可关）
+    brand:                 # 侧栏名称 / 版本 / 图标 / 窗口标题（baseui 0.7.0）
+      name: Trellis
+      version_label: null  # null = 自动显示 v<启动页版本>
+      mark: null           # null = 内置图标；也可写同源图片路径（同时用作 favicon）
+      title_template: "{view} · {name}"
+    background:            # 背景图（baseui 0.7.0）：导入的图片 id + 不透明度/模糊
+      image: null          # null = 跟随当前主题（或没有背景）
+      opacity: 0.35
+      blur: 0
+      position: center     # center / top / bottom
+  core.themes:
+    active: default
+    mode: auto
+  # Optional plugins (required=False): a missing dependency degrades, never fails.
+  tray:
+    enabled: true          # silently skipped when pystray / a desktop session is absent
+    tooltip: Trellis
+  shell:
+    enabled: false         # opt in with --set plugins.shell.enabled=true (needs pywebview)
+    title: Trellis
+    width: 1180
+    height: 760
