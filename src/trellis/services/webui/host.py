@@ -105,7 +105,7 @@ class DefaultWebUIHost:
         self.capabilities = frozenset(str(item) for item in declared)
         self._widgets: dict[str, Widget] = {}
         self._panels: dict[str, SettingPanel] = {}
-        # Frontend contributions from integration packages (Trellis-work):
+        # Frontend contributions from integration plugins:
         # views projected into the nav seat, settings sections loaded on demand,
         # and extra static roots served under /assets/plugins/<plugin_id>/…
         self._views: dict[str, dict[str, Any]] = {}
@@ -197,7 +197,7 @@ class DefaultWebUIHost:
         return dispose
 
     def widgets(self) -> list[Widget]:
-        """Snapshot sorted by ``(slot, order, id)`` (``http-api.md`` §8.3)."""
+        """Snapshot sorted by ``(slot, order, id)`` (``http-api.md`` §5.3)."""
         with self._lock:
             definitions = list(self._widgets.values())
         return sorted(definitions, key=lambda item: (item.slot, item.order, item.id))

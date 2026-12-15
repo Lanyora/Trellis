@@ -1,6 +1,6 @@
 """HTTP contract tests for the kernel-owned ``POST /api/shell/open`` route.
 
-Covers ``docs/http-api.md`` §9.3: CSRF guard, enum-only keys, action validation and
+Covers ``docs/http-api.md`` §6.3: CSRF guard, enum-only keys, action validation and
 the ``target_missing`` / ``capability_unavailable`` error mapping. The launcher is
 fully composed (``boot_app``) so the route is exercised through the real kernel
 service assembly; desktop calls are monkeypatched and never executed.

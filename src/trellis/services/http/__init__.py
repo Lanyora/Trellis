@@ -1,6 +1,6 @@
 """``ctx.http`` — the loopback transport host.
 
-Contract: ``docs/http-api.md`` §1–§2/§7/§9.1 and ``docs/ctx-contracts.md`` §4.
+Contract: ``docs/http-api.md`` §1–§2/§4/§6.1 and ``docs/ctx-contracts.md`` §4.
 
 Design notes:
 

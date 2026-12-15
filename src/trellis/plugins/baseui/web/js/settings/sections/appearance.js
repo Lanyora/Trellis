@@ -16,7 +16,7 @@ const BACKGROUND_MAX_ENCODED = 900_000;
 //: Hard stop for the original-bytes path (base64 of 10 MiB + small margin).
 const BACKGROUND_ENCODED_CEILING = 14_000_000;
 
-/** The three documented theme modes (http-api.md §8.2). */
+/** The three documented theme modes (http-api.md §5.2). */
 const MODE_OPTIONS = Object.freeze([
   {
     id: "light",

@@ -1,6 +1,6 @@
 """Per-plugin admission (T1b): same-plugin busy, cross-plugin isolation.
 
-Contract: RFC §4.1/§4.2 and ``docs/http-api.md`` §1.4/§7.2/§7.3.
+Contract: RFC §4.1/§4.2 and ``docs/http-api.md`` §1.4/§4.2/§4.3.
 
 A blocked ``apply()`` occupies only its own plugin's execution lane.  A second
 write to that *same* plugin fails before enqueueing and never runs later; a

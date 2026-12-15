@@ -1,7 +1,7 @@
 """The SSE hub and its event model.
 
 Part of the :mod:`trellis.services.webui` package; ``GET /api/events`` long-polls
-this hub (``docs/http-api.md`` §9.2).
+this hub (``docs/http-api.md`` §6.2).
 """
 
 from __future__ import annotations
@@ -20,11 +20,11 @@ from ...kernel.effect import Disposer
 
 logger = logging.getLogger("trellis.services.webui")
 
-#: SSE keep-alive cadence (``http-api.md`` §9.2: ``: ping`` every 15 s).
+#: SSE keep-alive cadence (``http-api.md`` §6.2: ``: ping`` every 15 s).
 DEFAULT_PING_INTERVAL = 15.0
 #: How long one ``GET /api/events`` request may wait for the first event.
 DEFAULT_EVENT_WAIT = 5.0
-#: Events forwarded to clients, verbatim from ``http-api.md`` §9.2.
+#: Events forwarded to clients, verbatim from ``http-api.md`` §6.2.
 SSE_EVENTS: tuple[str, ...] = (
     "items/changed",
     "scan/started",

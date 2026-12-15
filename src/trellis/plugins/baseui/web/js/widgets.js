@@ -1,4 +1,4 @@
-/* Slot widgets from `GET /api/webui/widgets` (http-api.md §8.3).
+/* Slot widgets from `GET /api/webui/widgets` (http-api.md §5.3).
  *
  * A widget is data (html/api) or code (`es_module` exporting mount(el, ctx)).
  * Third-party module URLs are same-origin by contract; the check below makes

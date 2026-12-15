@@ -149,7 +149,7 @@ service、事件订阅、route、asset、WebUI 贡献仍即时注册，失败会
 
 > 插件私有文件 + 同源读取的完整范例：`baseui` 的导入背景（`<home>/plugin-data/baseui/backgrounds/`，
 > 内容寻址落盘 + 自己注册三条路由 + 启动 `prune`），契约见 `ctx-contracts.md` §5.3 与
-> `http-api.md` §8.5。这类文件的路径解析必须在根目录内 `resolve()` 后比对父目录，不能直接拼字符串。
+> `http-api.md` §5.5。这类文件的路径解析必须在根目录内 `resolve()` 后比对父目录，不能直接拼字符串。
 
 ### 4.1 后台任务 `ctx.jobs`（T2）
 
@@ -345,12 +345,11 @@ priority 覆盖；该覆盖同时用于：
 
 | 场景 | 做法 | 结果 |
 |---|---|---|
-| **整体替换 UI** | 新插件 `provides=("webui",)`、`priority=1000`，`inject=("items","scanner","icons","themes","browsers","opener","tools.search","http")`，自己用 `ctx.require("http").router_for(ctx.plugin_id).route(...)` 实现同一套路由 | `baseui` → `overridden`；新 UI 接管 `/` 与全部 `/api/*`；`baseui` 的 widget 注册不可达 |
+| **整体替换 UI** | 新插件 `provides=("webui",)`、`priority=1000`、`inject=("http","themes")`，自己用 `ctx.require("http").router_for(ctx.plugin_id).route(...)` 提供 `GET /` 与页面静态资源 | `baseui` → `overridden`；新 UI 接管 UI 路由；`baseui` 的 widget 注册不可达；内核路由（health/plugins/jobs/workbenches/shell open）仍由内核提供 |
 | **局部扩展（推荐）** | 插件 `inject=("webui",)`，`priority=0`，在 `apply` 里向 `ctx.require("webui")` 登记：`register_view(...)`（视图）、`register_settings_section(...)`（设置分区）、`register_widget(...)`（工作站卡片）、`register_branding(...)`（品牌，栈式：后者胜、释放回退）、`register_chrome(...)`（壳容器行为）、`declare_capability(...)` | 不改动 UI 本体；登记随 bootstrap `contributions`/`settings_sections`/`chrome`/`branding` 下发，dispose 即消失；UI 被覆盖时须捕获 `CapabilityUnavailableError` 降级（契约见 [ctx-contracts.md §5.2](ctx-contracts.md)） |
-| **替换单一能力** | 如自带图标引擎：`provides=("icons",)`、`priority=200` | `core.icons` → `overridden`；`opener`/`baseui` 无需改动，仍通过 `ctx.require("icons")` 解析到新实现 |
 
 **覆盖的硬约束**：
-- 覆盖 `webui` 必须实现 [http-api.md](http-api.md) 中标注 **CORE** 的路由（`GET /`、`GET /api/items`、`GET /api/icon/{id}`、`POST /api/open`、`GET /api/health`），否则前端契约破裂。启动时 Loader 会探测这些路由并写 `ui_contract_incomplete` 诊断（`/api/health.warnings` 可见）。
+- 覆盖 `webui` 必须实现 [http-api.md](http-api.md) 中标注 **CORE** 的路由（当前只有 `GET /`；`/api/health` 等由内核提供、不可覆盖），否则前端契约破裂。启动时会探测并在缺失时写 `ui_contract_incomplete` 诊断（`/api/health.warnings` 可见）。
 - 覆盖 `webui` 必须**先** `ctx.provide("webui", host, priority=…)`，**再**挂载自己的路由：胜出那一刻 `baseui` 会释放自己的路由表；反过来先挂载会与仍在位的 `baseui` 撞上同一 `method+path`，插件随即 `failed`。T1b 中该释放由 owner 执行道异步完成；内核为 `webui` 新胜出者短暂等待旧胜出者执行道排队事件（上限 5 秒）作为兼容桥，T1c 改为提交时贡献表后移除。
 - 覆盖一个键的插件必须 `inject` 该键的**下游**依赖，而不是反过来——避免环形依赖。
 - 平局覆盖（同 priority）视为**配置缺陷**，UI 的插件页用黄色提示"优先级冲突"。
@@ -368,7 +367,7 @@ class CompatibilityReport(BaseModel):
     code: Literal["ok", "incompatible", "invalid_specifier"]
 ```
 
-- 判定用 `packaging.specifiers.SpecifierSet`（**新增依赖 `packaging>=23`**，属 stdlib 之外的唯一新增；若需严格零新增，可内置一个只支持 `>=, <=, ==, ~=, !=` 的最小解析器——**M0 优先内置实现**，`packaging` 作为实现细节而非契约依赖）。
+- 判定使用内置的最小 PEP 440 解析器（只支持 `>=, <=, ==, ~=, !=` 等常用形式），不引入额外依赖。
 - 不兼容：插件**不加载**，状态 `failed`、`code="incompatible"`；`inject` 它的插件转 `waiting`。
 - 升级：`ctx.plugins.reload(id)` 重新发现并加载新版本；若 `requires_launcher` 不满足 → 保持旧版本运行并报 `incompatible`（不静默降级）。
 - 版本号只用于展示与兼容判定，**不做**优先级依据（优先级来自声明默认或控制面 effective 覆盖）。
@@ -400,43 +399,7 @@ T1b 起：每次 `enable` / `disable` / `set_config` / `reload` 都在目标插�
 
 `PluginRecord`（`list()` 元素）字段表见 [ctx-contracts.md §3.2](ctx-contracts.md)，必须逐字实现；`config` 为**当前生效值**，`config_schema` 为 JSON Schema 2020-12。
 
-## 10. 写一个能力缝插件（示例：自定义图标引擎）
-
-```python
-# 集成包中的能力缝插件示例（icons 协议由整合包自己拥有）
-from __future__ import annotations
-
-from trellis.sdk import PluginConfig, PluginMeta
-
-
-class Config(PluginConfig):
-    size: int = 256
-
-
-PLUGIN = PluginMeta(
-    id="acme.icons",
-    name="Acme 图标引擎",
-    version="1.2.0",
-    description="以更高分辨率渲染本地图标",
-    author="Acme",
-    requires_launcher="~=0.1.0",
-    provides=("icons",),
-    inject=(),
-    priority=200,          # > 0 → 覆盖 core.icons
-    platforms=("windows", "darwin"),
-)
-
-
-def apply(ctx, config: Config):
-    class AcmeIcons:   # 实现集成包定义的 icons 协议
-        ...
-
-    return ctx.provide("icons", AcmeIcons(config.size), priority=PLUGIN.priority)
-```
-
-> 本仓库不提供 `icons` 服务、协议或实现模块（`trellis.services.icons` 不存在）；该能力由整合包按自己的协议定义和注册。插件作者只需通过 `ctx` 键登记能力；上面的例子保留为“提供同键实现”的形态示意。
-
-## 11. 测试要求（合并前必须全绿）
+## 10. 测试要求（合并前必须全绿）
 
 可用 [`trellis.testing.PluginHarness`](plugin-sdk.md) 与 [`HttpClient`](plugin-sdk.md) 在临时 Home 中运行下列契约测试；模板测试是 `templates/plugin/tests/test_plugin.py`，完整教程见 [plugin-tutorial.md](plugin-tutorial.md)。
 
@@ -447,7 +410,7 @@ def apply(ctx, config: Config):
 5. **确定性加载**：同 priority 下的 `load_order` 稳定（同一集合重复启动顺序一致）。
 6. **契约一致**：`provides` 与实际 `provide` 调用一致；`inject` 与实际 `require` 一致（不一致记 `W-DECLARED-MISMATCH`）。
 
-## 12. 禁止清单（评审直接打回）
+## 11. 禁止清单（评审直接打回）
 
 - 插件模块顶层做 I/O、起线程、读环境变量决定行为（应在 `apply` 内、基于 `config`）。
 - 用 `ctx.get("x")` 探测后 `assert` 强转（应 `ctx.require` 让契约校验报错）。

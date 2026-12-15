@@ -2,7 +2,7 @@
 
 Contract: ``docs/architecture.md`` §8 (startup sequence), §9 (shutdown sequence),
 §10 (startup failure matrix), §11 (cross-platform), §12 (logging) and
-``docs/http-api.md`` §9.1 (``/api/health``).
+``docs/http-api.md`` §6.1 (``/api/health``).
 
 The app module is the *only* place that knows the order in which the microkernel
 is composed. Everything it assembles lives behind a ``ctx`` service key:
@@ -97,10 +97,9 @@ EXIT_PLUGIN = 3
 EXIT_BIND = 4
 EXIT_DATA = 5
 
-#: CORE routes an overriding UI must provide (``docs/http-api.md`` §1.8/§10.7).
-#: The Trellis base only requires the page itself: capability routes such as
-#: ``/api/items`` belong to integration packages (Trellis-work) and are checked
-#: by their own plugins, never hard-coded here.
+#: CORE routes an overriding UI must provide (``docs/http-api.md`` §1.8/§7).
+#: The base only requires the page itself; feature routes belong to the plugins
+#: that provide them and are never hard-coded here.
 REQUIRED_UI_ROUTES: tuple[tuple[str, str], ...] = (("GET", "/"),)
 
 #: How long a required plugin may stay ``waiting`` before it is reported
@@ -264,19 +263,15 @@ def _cli_sections(options: Options) -> dict[str, Any]:
     return layer
 
 
-def resolve_options_paths(
-    options: Options,
-    *,
-    home_chooser: Callable[[Path], Path | None] | None = None,
-) -> RuntimePaths:
+def resolve_options_paths(options: Options) -> RuntimePaths:
     """Resolve the home/cache directories for ``options`` (``architecture.md`` §11.1).
 
     Precedence: CLI ``--home`` → CLI ``--data-dir`` (alias) → ``--set data.home`` /
     ``data.dir`` → ``data.home`` / ``data.dir`` in the bundled defaults → the
-    ``YORA_HOME`` / ``TRELLIS_HOME`` environment variables → portable mode → the
-    saved first-run choice → ``home_chooser(default)`` (when supplied) → default
-    ``~/.yora/trellis``. The ``home_layer`` marker recorded in ``details`` tells
-    ``--dump-config`` which layer supplied the winning value.
+    ``YORA_HOME`` / ``TRELLIS_HOME`` environment variables → portable mode → a
+    legacy saved choice → default ``~/.yora/trellis``. The ``home_layer`` marker
+    recorded in ``details`` tells ``--dump-config`` which layer supplied the
+    winning value.
     """
     defaults = _defaults_document()
     defaults_data = defaults.get("data") if isinstance(defaults.get("data"), Mapping) else {}
@@ -314,7 +309,6 @@ def resolve_options_paths(
         explicit_source=source,
         portable=portable,
         app_dir=options.app_dir,
-        home_chooser=home_chooser,
     )
     details = dict(paths.details)
     details["home_layer"] = layer if explicit is not None else None
@@ -843,7 +837,7 @@ class Launcher:
         )
 
     def _check_ui_contract(self) -> None:
-        """An overriding UI must serve the CORE routes (``http-api.md`` §1.8/§10.7)."""
+        """An overriding UI must serve the CORE routes (``http-api.md`` §1.8/§7)."""
         ctx = self.ctx
         http_host = self.http
         if ctx is None or http_host is None:

@@ -1,7 +1,7 @@
-# 工作台预设（T6 控制面）
+# 工作台预设
 
 > 状态：后端/控制面与 baseui 界面入口均已实现。契约以本文件与
-> [http-api.md](http-api.md) §7.4 为准。
+> [http-api.md](http-api.md) §4.4 为准。
 
 工作台是**应用/内核控制面**能力，不是插件服务，也不在 `trellis.sdk` 导出面里：
 内核不新增 `ctx.workbenches`，不修改 `PluginContext`、服务保留键或 WebUI 贡献协议。
@@ -23,7 +23,7 @@ baseui 等调用方只通过 HTTP `/api/workbenches*` 使用它。
 - 没有目录或没有预设是合法启动状态，列表为空。
 - 单个文件不可读、YAML 坏、schema 不合法或 id 不一致只让该项 `valid=false`，不影响其他项和应用启动。
 - 状态：`<home>/workbench-state.yml`，只保存 effective priority override 表（不写 active preset、
-  不写 launcher 的 `plugins.<id>`，也不与插件 Config 或配置 revision 混用）。
+  不写配置文件里的 `plugins.<id>`，也不与插件 Config 或配置 revision 混用）。
 
 ## 2. 清单格式（严格 Pydantic，`extra=forbid`，`schema_version: 1`）
 
@@ -39,7 +39,7 @@ plugins:
   priority:
     acme.workspace: 900
 services:
-  required: [webui, tools.search]
+  required: [webui]
 ```
 
 - `plugins` 与 `services` 都可省略（空集合）；`title` 必填；未知字段是畸形清单。
@@ -163,7 +163,7 @@ plugin_write_busy`。
     "description": "",
     "valid": false,
     "issues": [{"code": "missing_provider", "message": "…",
-      "details": {"service": "tools.search", "required_by": ["services.required"], "candidates": []}}]
+      "details": {"service": "acme.search", "required_by": ["services.required"], "candidates": []}}]
   }],
   "priority_overrides": {"acme.workspace": 900},
   "state_issues": [],

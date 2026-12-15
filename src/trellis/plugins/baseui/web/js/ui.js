@@ -232,7 +232,7 @@ export async function copyText(text) {
   throw new Error("clipboard unavailable");
 }
 
-// ── path rows (POST /api/shell/open, http-api.md §9.3) ─────────────────────
+// ── path rows (POST /api/shell/open, http-api.md §6.3) ─────────────────────
 
 /** Keep both ends of a long path; the middle is what a narrow column can lose. */
 export function middleTruncate(text, limit = 52) {

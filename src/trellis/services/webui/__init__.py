@@ -1,7 +1,7 @@
 """``ctx.webui`` — the UI host contract and the built-in implementation.
 
 Contract: ``docs/ctx-contracts.md`` §5, ``docs/architecture.md`` §6 and
-``docs/http-api.md`` §3/§8/§9.2.
+``docs/http-api.md`` §3/§5/§6.2.
 
 ``DefaultWebUIHost`` owns everything ``baseui`` serves:
 
@@ -28,9 +28,8 @@ Contract: ``docs/ctx-contracts.md`` §5, ``docs/architecture.md`` §6 and
 Transport note: ``services.http`` writes one complete ``Content-Length``
 response, so ``/api/events`` cannot keep a socket open forever. The endpoint
 long-polls for at most ``PING_INTERVAL`` seconds and emits an SSE comment line
-(``: ping``) when idle; ``retry:`` makes ``EventSource`` reconnect immediately
-while the 2 s ``/api/items`` polling stays the documented baseline
-(``http-api.md`` §9.2: polling is the baseline, SSE is the optimization).
+(``: ping``) when idle; ``retry:`` makes ``EventSource`` reconnect immediately.
+Clients that need fallback polling own that behavior (``http-api.md`` §6.2).
 
 Layout of this package: one concern per module; the public surface stays exactly the names re-exported
 below.

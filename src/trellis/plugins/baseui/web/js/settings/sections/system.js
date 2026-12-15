@@ -1,7 +1,7 @@
 /* 设置分区：系统（只读 health / plugins 快照展示 + 复制诊断信息）。 */
 
 import { api } from "../../api.js";
-import { badge, clear, el, fmtDuration, fmtNumber, fmtTime, pathActions } from "../../ui.js";
+import { badge, clear, el, fmtDuration, fmtTime, pathActions } from "../../ui.js";
 import { startUptimeTicker } from "../../uptime.js";
 import { fill, groupBlock, row, sectionHead } from "../helpers.js";
 
@@ -84,7 +84,6 @@ export function mountSystem(host, ctx) {
 function systemNode(health, pluginResult, ctx, { startUptime } = {}) {
   const counts = health?.counts || {};
   const pluginCounts = counts.plugins || {};
-  const scan = health?.scan || {};
   const warnings = Array.isArray(health?.warnings) ? health.warnings : [];
   const wrap = el("div", { class: "settings-groups" });
   const uptimeText = el("span", { text: fmtDuration(health?.uptime_s) });
@@ -104,11 +103,6 @@ function systemNode(health, pluginResult, ctx, { startUptime } = {}) {
         control: el("span", { text: `${health?.port ?? "—"} / ${health?.pid ?? "—"}` }),
       }),
       row({ label: "运行时长", control: uptimeText }),
-      row({ label: "启动项", control: el("span", { text: fmtNumber(counts.items ?? 0) }) }),
-      row({
-        label: "扫描监听",
-        control: badge(scan.watching ? "监听中" : "未监听", scan.watching ? "ok" : ""),
-      }),
     ]),
   );
 

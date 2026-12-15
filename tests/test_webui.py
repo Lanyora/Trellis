@@ -1,6 +1,6 @@
 """``ctx.webui`` / ``baseui`` contract tests.
 
-Covers ``docs/ctx-contracts.md`` §5, ``docs/http-api.md`` §3/§8.3/§8.4/§9.2 and
+Covers ``docs/ctx-contracts.md`` §5, ``docs/http-api.md`` §3/§5.3/§5.4/§6.2 and
 ``docs/architecture.md`` §6 (UI override semantics).
 """
 

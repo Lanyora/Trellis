@@ -1,7 +1,7 @@
 """T2 managed background jobs.
 
 Covers ``docs/ctx-contracts.md`` §1.5, ``docs/plugin-api.md`` §4.1 and
-``docs/http-api.md`` §9.4.  Concurrency tests coordinate with ``Event`` and
+``docs/http-api.md`` §6.4.  Concurrency tests coordinate with ``Event`` and
 bounded waits; only timeout tests rely on a short real deadline.
 """
 

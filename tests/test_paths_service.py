@@ -1,6 +1,6 @@
 """``ctx.paths`` contract tests: enum resolution, platform dispatch, failure mapping.
 
-Covers ``docs/ctx-contracts.md`` §13 and the service half of ``docs/http-api.md``
+Covers ``docs/ctx-contracts.md`` §7 and the service half of ``docs/http-api.md``
 §9.3. Every desktop interaction is injected (``spawn`` / ``startfile``) so the
 suite never opens a real Explorer window.
 """

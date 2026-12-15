@@ -20,22 +20,36 @@ Trellis 是一个轻量的 Python 微核（microkernel）底座：内核很小�
 
 ## 安装与运行
 
-需要 Python 3.10+。不指定 `--home` 时，默认数据目录是 `~/.yora/trellis`；首次启动会询问数据目录位置，取消则使用默认值。
+需要 Python 3.10+。不指定 `--home` 时，默认数据目录是 `~/.yora/trellis`；启动不再询问目录（`--home` / `YORA_HOME` 仍可手动覆盖，旧版保存的 `~/.yora/trellis-location.txt` 仍兼容读取）。
 
 ```bash
+# 基础依赖：只用浏览器界面
 pip install -e .
-python -m trellis --home tmp/dev-home --no-browser --port 47890
+# 需要原生窗口 / 托盘时再装可选依赖
+pip install -e ".[desktop,tray]"
+
+python -m trellis --port 47890
 ```
+
+默认使用浏览器标签页。启用 pywebview 原生窗口：
+
+```bash
+python -m trellis --port 47890 --set plugins.shell.enabled=true
+```
+
+也可以在设置里打开“启用”后重启（不在命令行带 `--set`）。关闭原生窗口只会隐藏到托盘；托盘“打开启动页”唤回窗口，托盘“退出”或 macOS Cmd+Q 才结束进程。
 
 ## 文档
 
+- [架构契约](docs/architecture.md)
 - [基础 UI 插件 baseui](docs/baseui.md)
 - [插件 API 与覆写机制](docs/plugin-api.md)
 - [插件 SDK 与契约测试](docs/plugin-sdk.md)
 - [插件教程](docs/plugin-tutorial.md)
-- [架构契约](docs/architecture.md)
-
-完整契约（`ctx` 服务、HTTP API、工作台与验证）在 [docs/](docs/)。
+- [`ctx` 服务契约](docs/ctx-contracts.md)
+- [HTTP API 契约](docs/http-api.md)
+- [工作台预设](docs/workbenches.md)
+- [自动化验证](docs/verification.md)
 
 ## 许可
 

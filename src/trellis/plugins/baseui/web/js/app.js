@@ -9,14 +9,12 @@
  *      contribution at all;
  *   4. view activation with a per-mount error boundary, hash deep links
  *      (`#/view/<id>`) and the startup audit (INV-7);
- *   5. the YoraH-style shell: a collapsible left sidebar (expanded / collapsed /
+ *   5. the shell chrome: a collapsible left sidebar (expanded / collapsed /
  *      hidden), the content header (title + search + actions) and the independent
- *      settings window (`js/settings-window.js`), whose 7 section bodies are
- *      filled by that module from the documented HTTP API.
+ *      settings window (`js/settings-window.js`).
  *
- * Hard rule: no `ItemsController`/`Items` import lives in this file any more —
- * the launch-item workspace is the `items` contribution. Adding a page means
- * registering a contribution; it never means editing the shell.
+ * Adding a page means registering a contribution; it never means editing the
+ * shell. No business view code lives in this file.
  */
 
 import { BOOT, applyBootMeta, capabilities, density, hasCapability } from "./boot.js";

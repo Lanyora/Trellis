@@ -130,55 +130,6 @@
   font-size: 11.5px;
 }
 
-.card-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(196px, 1fr));
-  gap: 8px;
-}
-
-.item-card {
-  position: relative;
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  align-items: center;
-  gap: 10px;
-  width: 100%;
-  padding: 9px 10px;
-  border: var(--nx-hairline);
-  border-radius: var(--nx-r-lg);
-  background: color-mix(in srgb, var(--trellis-paper-raised) 62%, transparent);
-  text-align: left;
-  cursor: pointer;
-  transition: background var(--nx-ease), border-color var(--nx-ease);
-}
-
-.item-card:hover {
-  border-color: var(--trellis-line-strong);
-  background: var(--nx-tint);
-}
-
-.item-card:focus-visible {
-  outline-offset: 1px;
-}
-
-.item-card__icon {
-  display: grid;
-  place-items: center;
-  width: 32px;
-  height: 32px;
-  flex: 0 0 auto;
-  overflow: hidden;
-  border-radius: var(--nx-r-md);
-  background: var(--trellis-paper-sunken);
-}
-
-.item-card__icon img {
-  width: 100%;
-  height: 100%;
-  padding: 3px;
-  object-fit: contain;
-}
-
 .icon-letter {
   display: grid;
   place-items: center;
@@ -190,71 +141,6 @@
   font-weight: 600;
 }
 
-.item-card__body {
-  display: grid;
-  gap: 1px;
-  min-width: 0;
-}
-
-.item-card__title {
-  padding-right: 26px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: 13px;
-  font-weight: 600;
-}
-
-.item-card__subtitle {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  color: var(--trellis-muted);
-  font-size: 12px;
-}
-
-.item-card__tag {
-  position: absolute;
-  top: 7px;
-  right: 8px;
-  padding: 0;
-  border-radius: var(--nx-r-sm);
-  background: transparent;
-  color: var(--trellis-muted);
-  font-size: 10px;
-  letter-spacing: 0.02em;
-  transition: opacity var(--nx-ease);
-}
-
-/* Open affordance: a flat top-right glyph that only shows on hover/focus.
-   CSS-only so `js/items.js` internals stay untouched (0.3.0 scope). */
-.item-card::after {
-  content: "↗";
-  position: absolute;
-  top: 6px;
-  right: 6px;
-  display: grid;
-  place-items: center;
-  width: 20px;
-  height: 20px;
-  border: var(--nx-hairline);
-  border-radius: var(--nx-r-sm);
-  background: var(--trellis-paper-raised);
-  color: var(--trellis-muted);
-  font-size: 11px;
-  opacity: 0;
-  transition: opacity var(--nx-ease);
-}
-
-.item-card:hover::after,
-.item-card:focus-visible::after {
-  opacity: 1;
-}
-
-.item-card:hover .item-card__tag,
-.item-card:focus-visible .item-card__tag {
-  opacity: 0;
-}
 
 /* ── system view (row lists, no card stack) ──────────────────────────────── */
 

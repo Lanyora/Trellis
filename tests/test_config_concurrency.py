@@ -1,6 +1,6 @@
 """Deterministic tests for the config single-writer lock + content-revision CAS.
 
-Contract: ``docs/http-api.md`` §7 (CAS conflict and HTTP surface). Determinism rules used throughout this module:
+Contract: ``docs/http-api.md`` §4 (CAS conflict and HTTP surface). Determinism rules used throughout this module:
 
 * concurrency is started with :class:`threading.Barrier` — every worker enters the
   critical section at the same instant instead of racing a timer;
@@ -469,7 +469,7 @@ def test_http_expected_revision_must_be_a_string(surface: SimpleNamespace) -> No
 
 
 def test_http_validation_precedes_the_cas_check(surface: SimpleNamespace) -> None:
-    """The documented order is 400/404/422 before 409 (http-api.md §7.2/§7.3)."""
+    """The documented order is 400/404/422 before 409 (http-api.md §4.2/§4.3)."""
     client = surface.client
     stale = _record(client)["config_revision"]
     assert (

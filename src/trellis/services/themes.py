@@ -1,6 +1,6 @@
 """``ctx.themes`` — skin manifests, CSS rendering and persistence.
 
-Contract: ``docs/ctx-contracts.md`` §6 and ``docs/http-api.md`` §3.4/§8.1/§8.2.
+Contract: ``docs/ctx-contracts.md`` §6 and ``docs/http-api.md`` §3.4/§5.1/§5.2.
 
 Design notes:
 
@@ -272,7 +272,7 @@ def _root_block(declarations: Mapping[str, str]) -> str:
 
 
 def theme_payload(service: ThemeService) -> dict[str, Any]:
-    """``GET /api/themes`` / ``PUT /api/themes/active`` response body (``http-api.md`` §8.1)."""
+    """``GET /api/themes`` / ``PUT /api/themes/active`` response body (``http-api.md`` §5.1)."""
     active = service.active()
     records = service.list()
     return {
@@ -577,7 +577,7 @@ class DefaultThemeService:
             return entry
 
 
-# ── HTTP surface (http-api.md §3.4/§8.1/§8.2) ────────────────────────────────
+# ── HTTP surface (http-api.md §3.4/§5.1/§5.2) ────────────────────────────────
 
 
 def mount_theme_api(service: ThemeService, router: Router) -> Disposer:

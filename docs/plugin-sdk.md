@@ -135,7 +135,7 @@ python -m pytest tests/test_sdk_surface.py tests/test_testing_kit.py tests/test_
 python -m pytest templates/plugin        # 模板自带的通用契约测试；根测试集不会自动收集它
 ```
 
-`docs/plugin-api.md` §11 要求的“卸载即消失”“覆盖链”“状态机”“配置替换”等测试，都可以用 `PluginHarness` 加临时插件源（或仓库示例）完成。
+`docs/plugin-api.md` §10 要求的“卸载即消失”“覆盖链”“状态机”“配置替换”等测试，都可以用 `PluginHarness` 加临时插件源（或仓库示例）完成。
 
 ## 3. 版本兼容与弃用策略
 

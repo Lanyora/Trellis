@@ -15,7 +15,7 @@ Design notes
   ``runtime/`` and ``logs/``. The legacy ``%APPDATA%`` / ``~/Library`` paths are only
   kept in :func:`platform_dirs` for migration tooling.
 * Precedence: explicit home (CLI ``--home`` / ``--data-dir`` / ``data.home``) →
-  ``YORA_HOME`` (fallback ``TRELLIS_HOME``) → portable mode → saved first-run
+  ``YORA_HOME`` (fallback ``TRELLIS_HOME``) → portable mode → legacy saved
   choice (``~/.yora/trellis-location.txt``) → default home.
 * Portable mode is **best effort**: when ``<app_home>/data`` cannot be created or
   written, the launcher falls back to the default home and records the
@@ -40,7 +40,7 @@ import os
 import sys
 import tempfile
 import threading
-from collections.abc import Callable, Mapping
+from collections.abc import Mapping
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
@@ -85,7 +85,6 @@ __all__ = [
     "read_port_file",
     "release_logging",
     "resolve_paths",
-    "save_home_choice",
     "saved_home",
     "wait_for_instance",
     "write_runtime_state",
@@ -96,7 +95,7 @@ logger = logging.getLogger("trellis.runtime")
 #: Default self-contained home directory (``~/.yora/trellis``).
 DEFAULT_HOME_DIR_NAME = ".yora/trellis"
 
-#: Vendor-level folder for the saved first-run choice. It is deliberately the
+#: Vendor-level folder for the legacy saved choice. It is deliberately the
 #: parent of the default home so the choice survives even when the user picks a
 #: custom location.
 HOME_CHOICE_DIR_NAME = ".yora"
@@ -199,10 +198,6 @@ class RuntimePaths:
         return self.data_dir / "plugins"
 
     @property
-    def icons_dir(self) -> Path:
-        return self.cache_dir / "icons"
-
-    @property
     def logs_dir(self) -> Path:
         return self.data_dir / "logs"
 
@@ -246,7 +241,7 @@ class RuntimePaths:
             self.logs_dir,
             self.plugins_dir,
             self.plugin_data_dir,
-            self.icons_dir,
+            self.cache_dir,
         ):
             try:
                 directory.mkdir(parents=True, exist_ok=True)
@@ -286,13 +281,13 @@ def default_home(env: Mapping[str, str] | None = None) -> Path:
 
 
 def home_choice_file(env: Mapping[str, str] | None = None) -> Path:
-    """Persisted first-run data-directory choice (``<user>/.yora/trellis-location.txt``)."""
+    """Legacy saved data-directory choice (``<user>/.yora/trellis-location.txt``)."""
     environ: Mapping[str, str] = os.environ if env is None else env
     return _home_dir(environ) / HOME_CHOICE_DIR_NAME / HOME_CHOICE_FILENAME
 
 
 def saved_home(env: Mapping[str, str] | None = None) -> Path | None:
-    """Return the valid path saved by the first-run dialog, else ``None``.
+    """Return the valid legacy saved path, else ``None``.
 
     The choice file is plain UTF-8 text with one absolute path. A missing,
     unreadable, empty, multi-line, or relative value is treated as "no choice";
@@ -309,17 +304,6 @@ def saved_home(env: Mapping[str, str] | None = None) -> Path | None:
     if not candidate.is_absolute():
         return None
     return _absolute(candidate)
-
-
-def save_home_choice(
-    home: str | os.PathLike[str], env: Mapping[str, str] | None = None
-) -> Path:
-    """Persist an absolute home choice and return the choice-file path."""
-    chosen = _absolute(Path(home).expanduser())
-    target = home_choice_file(env)
-    target.parent.mkdir(parents=True, exist_ok=True)
-    target.write_text(f"{chosen}\n", encoding="utf-8")
-    return target
 
 
 def home_from_env(env: Mapping[str, str] | None = None) -> tuple[Path, str] | None:
@@ -404,7 +388,6 @@ def resolve_paths(
     app_dir: str | os.PathLike[str] | None = None,
     host_platform: str | None = None,
     env: Mapping[str, str] | None = None,
-    home_chooser: Callable[[Path], str | os.PathLike[str] | None] | None = None,
 ) -> RuntimePaths:
     """Resolve the home/cache directories for this process (``architecture.md`` §11.1).
 
@@ -416,15 +399,12 @@ def resolve_paths(
     2. ``YORA_HOME`` (fallback ``TRELLIS_HOME``), only when non-empty;
     3. portable mode (``--portable`` or ``portable.flag`` next to the executable /
        package) → ``<app_dir>/data``;
-    4. the saved first-run choice (``~/.yora/trellis-location.txt``);
-    5. ``home_chooser(default)`` when supplied, else the default home
-       ``~/.yora/trellis``. A valid chooser result is persisted as layer 4.
+    4. a legacy saved choice (``~/.yora/trellis-location.txt``, compatibility read);
+    5. the default home ``~/.yora/trellis``.
 
     An unwritable portable directory falls back to the saved choice or default
     home and adds :data:`PORTABLE_UNWRITABLE_WARNING` (surfaced via
-    ``/api/health.warnings``). The chooser is only called after the higher layers
-    have not produced a home; ``None`` from the chooser means "use the default
-    without recording a choice".
+    ``/api/health.warnings``).
     """
     platform_name = (host_platform or sys.platform).lower()
     app_home = _absolute(Path(app_dir).expanduser()) if app_dir is not None else launcher_home()
@@ -503,40 +483,7 @@ def resolve_paths(
             },
         )
 
-    default_candidate = default_home(env)
-    if home_chooser is not None:
-        try:
-            chosen = home_chooser(default_candidate)
-        except Exception:
-            logger.warning("home chooser failed; using the default home", exc_info=True)
-            chosen = None
-        if _nonempty(chosen):
-            chosen_home = _absolute(str(chosen))
-            if _probe_writable(chosen_home):
-                try:
-                    save_home_choice(chosen_home, env)
-                except OSError:
-                    logger.warning("could not persist the home directory choice", exc_info=True)
-                return _runtime_paths(
-                    chosen_home,
-                    portable=False,
-                    source="saved",
-                    app_home=app_home,
-                    platform_name=platform_name,
-                    warnings=tuple(warnings),
-                    portable_candidate=app_home / "data" if want_portable else None,
-                    details={
-                        **details,
-                        "home_choice_file": str(home_choice_file(env)),
-                        "portable_unwritable": PORTABLE_UNWRITABLE_WARNING in warnings,
-                    },
-                )
-            logger.warning(
-                "chosen home directory is not writable: %s; falling back to the default home",
-                chosen_home,
-            )
-
-    resolved_home = default_candidate
+    resolved_home = default_home(env)
     _require_writable(resolved_home, field="data.home", source="default_home")
     return _runtime_paths(
         resolved_home,

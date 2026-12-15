@@ -1,6 +1,6 @@
 """HTTP host contract tests: routing, guards, envelopes and the admin surface.
 
-Covers ``docs/http-api.md`` §1–§2/§7/§9.1 and ``docs/ctx-contracts.md`` §4.
+Covers ``docs/http-api.md`` §1–§2/§4/§6.1 and ``docs/ctx-contracts.md`` §4.
 """
 
 from __future__ import annotations

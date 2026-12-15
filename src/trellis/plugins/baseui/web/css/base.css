@@ -4,7 +4,7 @@
  * tokens + reset + typography + scrollbars + `.app` grid + sidebar + nav +
  * header/search + buttons/inputs + audit + widgets + badges + empty/loading +
  * modal + toasts + density. The settings window lives in `settings.css`, view
- * content (items cards / chips / system kv) in `views.css`, and every layout
+ * content (chips / system kv) in `views.css`, and every layout
  * `@media` block in `responsive.css`.
  *
  * Load order (index.html): /api/theme.css -> base.css -> settings.css ->
@@ -1822,14 +1822,5 @@ html[data-density="compact"] body {
 
 html[data-density="compact"] .shell-view {
   padding: 12px 16px 22px;
-}
-
-html[data-density="compact"] .card-grid {
-  grid-template-columns: repeat(auto-fill, minmax(168px, 1fr));
-  gap: 6px;
-}
-
-html[data-density="compact"] .item-card {
-  padding: 7px 9px;
 }
 

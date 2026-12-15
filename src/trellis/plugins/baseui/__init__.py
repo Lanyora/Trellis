@@ -1,7 +1,7 @@
 """``baseui`` — the built-in start page UI (``ctx.webui`` owner).
 
 Contract: ``docs/architecture.md`` §6, ``docs/ctx-contracts.md`` §5 and
-``docs/http-api.md`` §3/§8/§9.2.
+``docs/http-api.md`` §3/§5/§6.2.
 
 Responsibilities, kept deliberately thin:
 
@@ -26,16 +26,14 @@ Responsibilities, kept deliberately thin:
   the moment that provider is disabled or fails, ``baseui`` re-mounts instantly
   without a restart.
 
-Items, icons, browsers, opener and search are reached by the client through the
-documented HTTP API when an integration package provides them; themes come from
-the bundled ``core.themes`` plugin. ``apply`` only *reads* the base services
-defensively — a missing or partial service never fails the plugin.
+Themes come from the bundled ``core.themes`` plugin; other feature services are
+provided by plugins and reached through ``ctx`` keys. ``apply`` only *reads* the
+base services defensively — a missing or partial service never fails the plugin.
 
-The header search container stays in the shell markup as the mount point for an
-integration package's ``chrome: search`` behaviour, but it is only shown when a
-``tools.search`` provider exists: the host drops the ``search`` capability from
-bootstrap when that service is absent, and the shell hides the form, shortcut hint
-and sidebar entry accordingly.
+The header search container stays in the shell markup as an optional mount point
+for a plugin's ``chrome: search`` behaviour. When no capability provider is
+available the host drops ``search`` from bootstrap and the shell hides the form,
+shortcut hint and sidebar entry.
 """
 
 from __future__ import annotations
@@ -268,7 +266,7 @@ def _background_prefs(background: BackgroundConfig) -> dict[str, Any]:
 class BackgroundStore:
     """Content-addressed imported backgrounds with their same-origin routes.
 
-    Contract: ``docs/http-api.md`` §8.5 / ``docs/ctx-contracts.md`` §5.3. The
+    Contract: ``docs/http-api.md`` §5.5 / ``docs/ctx-contracts.md`` §5.3. The
     routes mount only while ``baseui`` wins ``ctx.webui`` (same lifecycle as the
     page routes), so a replacement UI never inherits them.
     """
@@ -531,7 +529,7 @@ def apply(ctx: Any, config: Config | Mapping[str, Any] | None = None) -> None:
         plugin_id=PLUGIN.id,
         name=PLUGIN.name,
         # Deliberately *not* PLUGIN.version: the documented bootstrap `version`
-        # field (http-api.md §3.1) is the launcher build the page talks to, not
+        # field (http-api.md §3.1) is the app build the page talks to, not
         # the UI bundle version (that one lives in /api/plugins records only).
         config=resolved,
         web_root=_baseui_web_root(),

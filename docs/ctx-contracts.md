@@ -3,20 +3,17 @@
 > 本文件是**唯一签名来源**。实现必须逐字符合；实现中如需偏离，先改本文件。
 > 上层约束见 [architecture.md](architecture.md)，插件作者视角见 [plugin-api.md](plugin-api.md)，HTTP 映射见 [http-api.md](http-api.md)。
 
-> ⚠️ **§7–§12 描述的服务底座并不提供。** `items` / `scanner` / `icons` / `browsers` /
-> `opener` / `tools.search` 属于整合包，不在 `trellis` 里；这些章节保留作为整合包重做时的
-> 参考，**不是当前实现契约**。底座实际提供的键只有六个：`config` / `plugins` / `paths` /
-> `http`（内核保留）与 `webui` / `themes`（由 `baseui` / `core.themes` 提供）。
-> §14 索引里这六行的“默认拥有者”同样已失效。
+> 本文件只描述底座提供的 6 个服务键：`config` / `plugins` / `paths` / `http`（内核保留）
+> 与 `webui` / `themes`（由 `baseui` / `core.themes` 提供）。其他能力由插件按自己的协议注册。
 
 ## 0. 通用约定
 
 ### 0.1 键命名
 
-- 服务键为裸点号路径：`webui`、`items`、`tools.search`。`ctx.<key>` 仅为文档/代码可读性写法。
+- 服务键为裸点号路径：`webui`、`themes`、`acme.echo`。`ctx.<key>` 仅为文档/代码可读性写法。
 - 正则：`^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)*$`，长度 ≤ 64。
-- 插件 id 同规则（`core.items`、`baseui`、`acme.darkui`）。
-- 键一旦发布即稳定；新增语义用新键（`tools.search` 而不是往 `tools` 里塞）。
+- 插件 id 同规则（`baseui`、`core.themes`、`acme.echo`）。
+- 键一旦发布即稳定；新增语义用新键（例如新增 `acme.echo.v2`，而不是往旧键里塞）。
 
 ### 0.2 类型位置
 
@@ -53,8 +50,7 @@ SERVICE_PROTOCOLS: dict[ServiceKey, type] = {
     "webui": WebUIHost,           # baseui
     "themes": ThemeService,       # core.themes
 }
-# items / scanner / icons / browsers / opener / tools.search 不在此内置映射里；
-# 整合包插件导入时通过 register_service_protocol() 注册它们自己的协议。
+# 其他插件可通过 register_service_protocol() 注册自己的协议；未注册的键不做 isinstance 校验。
 
 class Context:
     def get(self, key: ServiceKey) -> Any | None: ...
@@ -74,7 +70,7 @@ class Context:
 ### 0.5 时间、ID 与序列化
 
 - 所有对外时间为 **ISO-8601 UTC 字符串**（`2026-12-12T04:06:56Z`）。
-- 所有 ID 为 `[a-z0-9][a-z0-9._-]{0,127}`；`item.id` / `icon_id` 为内容哈希（见 §8/§9）。
+- 所有 ID 为 `[a-z0-9][a-z0-9._-]{0,127}`；内容寻址 ID 由提供者在自己的契约中定义。
 - JSON 一律 `ensure_ascii=False`；Pydantic 模型用 `model_dump(mode="json")` 出网。
 
 ### 0.6 线程安全等级
@@ -832,7 +828,7 @@ class SettingPanel(BaseModel):
 | 成员 | 说明 |
 | :--- | :--- |
 | `uiApi` | 数字 `UI_API` |
-| `host` | 冻结的 `{id, version}`（内置壳为 `id="baseui"`、`version` = 启动页版本） |
+| `host` | 冻结的 `{id, version}`（内置壳为 `id="baseui"`、`version` = 应用版本） |
 | `seats` | 冻结的 `SEATS` 副本 |
 | `register(seatId, spec)` | 见 5.1.3，返回幂等 disposer |
 | `whenSeat(seatId, callback)` | 座位已声明则**立即**执行 `callback(seat)`，否则挂起；返回取消函数（回调返回的函数在注册表 teardown 时自动执行） |
@@ -913,7 +909,7 @@ bootstrap `contributions` 清单加载（baseui 0.7.0 起内置视图也走同�
   `settings_section_duplicate` / `widget_duplicate` / `setting_panel_duplicate`）；
 - 旧 disposer 不会误删后来登记的同名项（按对象身份比对）；
 - `branding` 是**栈**而不是"后者覆盖前者"：最新登记生效，释放后回退到上一次登记（无登记时
-  `branding: null`），这样整合包可以临时覆盖 `baseui` 的默认品牌。`mark` 走与 `es_module` 相同的
+  `branding: null`），这样其他插件可以临时覆盖 `baseui` 的默认品牌。`mark` 走与 `es_module` 相同的
   同源校验；`version_label` 省略时由壳解析为 `v<宿主 version>`；`title_template` 缺省
   `"{view} · {name}"`。四个字段都是**文本**，控制字符/换行与超长值被拒绝（品牌是文案，不是 HTML）。
 
@@ -990,13 +986,13 @@ bootstrap `contributions` 清单加载（baseui 0.7.0 起内置视图也走同�
 - 没有 `--trellis-bg-image` 时 `.bg-layer` 不绘制任何东西，行为与 0.6.0 一致；
 - `prefers-reduced-motion` 下不加过渡动画。
 
-**存储契约**（由 `baseui` 提供，路由见 [http-api.md §8.5](http-api.md)）：
+**存储契约**（由 `baseui` 提供，路由见 [http-api.md §5.5](http-api.md)）：
 
 - 目录 `<home>/plugin-data/baseui/backgrounds/`；文件名为 `sha256(bytes)[:16]` + 规范化扩展名
   （`.png` / `.jpg` / `.webp`），内容寻址 → 同字节只存一份；
 - `ThemeManifest.background` 校验（`_validate_background`）：必须是同源相对路径，**禁止** `://`、
   以 `//` 开头、引号 / 反斜杠 / 尖括号 / 控制字符——它最终会被拼进 CSS `url("…")`，不能给注入留口子；
-- 导入上限：解码后 768 KiB（HTTP body 上限 1 MiB，见 §4）；客户端负责先缩放/压缩；
+- 导入上限：解码后 10 MiB（HTTP body 上限 16 MiB，见 [http-api.md §1.5](http-api.md)）；客户端会先缩放/压缩；
 - 启动 `prune` 只保留配置引用的那一张；替换顺序必须是「先保存新配置（CAS），再删旧图」；
 - 路由随 `baseui` 赢得 `webui` 选举挂载、失位释放（与 §5.2 的登记面同生命周期），
   因此第三方 UI 覆盖时这些端点 404，不会继承一个"孤儿"存储接口。
@@ -1058,377 +1054,16 @@ class ThemeService(Protocol):
 这取代了旧版 `services/webui.py` 里那份会漂移的默认调色板副本。`DEFAULT_THEME_ID` 仍是「未知 id 回落」
 的目标，但仅当该皮肤确实被注册过；没有任何皮肤时渲染空样式表而不是凭空造一个。
 
-`background` 在 `GET /api/themes`（[http-api.md §8.1](http-api.md)）的每个主题记录里原样出现（`null` 表示
+`background` 在 `GET /api/themes`（[http-api.md §5.1](http-api.md)）的每个主题记录里原样出现（`null` 表示
 该主题没有自带背景）。主题目录（`theme.json`）与插件 `register_theme(...)` 走同一个
 `ThemeManifest`，因此校验一致：违反同源/字符规则的 manifest 在登记时就报错，不会等到渲染 CSS 才炸。
 
 ---
 
-## 7. `ctx.items` — 条目注册表（权威数据源）
+## 7. `ctx.paths` — 路径打开与定位
 
-> ⚠️ 底座不提供此服务（属整合包），本节仅作重做参考，见文首说明。
-
-```python
-class ItemKind(str, Enum):
-    URL = "url"          # target = 网址
-    SCRIPT = "script"    # target = 脚本路径，args 为参数
-    APP = "app"          # target = 可执行/\.app 路径
-    FILE = "file"        # target = 文件/目录路径
-    COMMAND = "command"  # target = 完整命令行（受 shell 语义约束，仅本地扫描产生）
-
-class LaunchItem(BaseModel):
-    id: str                        # 稳定内容哈希：sha256(kind|target|source)[:16]
-    kind: ItemKind
-    title: str
-    subtitle: str | None = None
-    target: str                    # url / path / command line
-    args: list[str] = []
-    cwd: str | None = None
-    source: str                    # source_id（"folders" / "shortcuts" / "manual:<id>"）
-    root: str | None = None        # 来源扫描根
-    icon: IconRef | None = None
-    tags: list[str] = []
-    order: int = 0                 # 同 source 内排序提示
-    mtime: float | None = None     # 用于热刷新增量
-    meta: dict[str, Any] = {}      # kind 专属信息（如 {"sn": "..."}）
-
-class ItemQuery(BaseModel):
-    text: str | None = None
-    kinds: list[ItemKind] = []
-    sources: list[str] = []
-    tags: list[str] = []
-    limit: int = 200
-    offset: int = 0
-
-class ItemSnapshot(BaseModel):
-    items: list[LaunchItem]
-    scanned_at: str | None
-    count: int
-    sources: list[str]
-    generation: int                # 每次 replace_source 递增
-
-class ItemRegistry(Protocol):
-    def snapshot(self) -> ItemSnapshot:
-        """不可变快照（构造新对象后原子换引用）。T"""
-
-    def search(self, query: ItemQuery) -> list[LaunchItem]: ...
-    def get(self, item_id: str) -> LaunchItem | None: ...
-
-    def replace_source(self, source_id: str, items: Sequence[LaunchItem]) -> ItemDelta:
-        """整体替换某来源的条目（扫描合并的唯一入口），返回差异并 emit items/changed。L"""
-
-    def remove_source(self, source_id: str) -> ItemDelta: ...
-    def sources(self) -> list[str]: ...
-
-class ItemDelta(BaseModel):
-    added: list[str]
-    removed: list[str]
-    changed: list[str]
-    total: int
-    generation: int
-```
-
-约束：`id` 必须由 `kind|target|source` 派生（同一目标不同来源是不同条目）；`replace_source` 是**唯一**写入路径（禁止逐条 add/remove，避免中间态可见）。
-
----
-
-## 8. `ctx.scanner` — 扫描与热刷新
-
-> ⚠️ 底座不提供此服务（属整合包），本节仅作重做参考，见文首说明。
-
-```python
-class ScanRoot(BaseModel):
-    path: str                       # 绝对路径或 ~ 展开前原样；服务侧展开
-    label: str | None = None
-    kinds: list[ItemKind] = []      # 空 = 该源支持的默认集合
-    depth: int = 1                  # 1 = 只看该目录；<0 = 无限
-    enabled: bool = True
-    follow_symlinks: bool = False
-    extra: dict[str, Any] = {}      # 源私有选项
-
-class ScanError(BaseModel):
-    root: str
-    message: str
-    code: Literal["not_found", "permission_denied", "too_long", "invalid", "source_error"]
-
-class ScanResult(BaseModel):
-    started_at: str
-    finished_at: str
-    duration_ms: int
-    reason: str
-    roots: int
-    added: int
-    changed: int
-    removed: int
-    total: int
-    errors: list[ScanError]
-
-class ScanStatus(BaseModel):
-    last: ScanResult | None
-    watching: bool
-    watcher: Literal["watchdog", "poll", "off"]
-    pending: int
-
-class ItemSource(Protocol):
-    source_id: str                  # "folders" / "shortcuts"
-    kinds: list[ItemKind]           # 该源负责的 kind
-
-    def scan(self, roots: Sequence[ScanRoot]) -> Iterable[LaunchItem]:
-        """同步扫描；由 ScannerService 在队列线程调用。单个根失败须降级并记 ScanError，
-        不得抛出中断整体扫描。"""
-
-class ScannerService(Protocol):
-    def register_source(self, source: ItemSource) -> Disposer:
-        """能力缝：folders / shortcuts / 第三方都从此接入。T"""
-
-    def roots(self) -> list[ScanRoot]: ...
-    def set_roots(self, roots: Sequence[ScanRoot]) -> None:
-        """持久化到 USER 层 plugins.<owner>.roots，并触发一次扫描。L"""
-
-    def scan(self, *, reason: str = "manual", roots: Sequence[ScanRoot] | None = None) -> ScanResult:
-        """roots 非 None → 临时根集（不持久化，供预览）。L"""
-
-    def status(self) -> ScanStatus: ...
-
-    def set_watching(self, enabled: bool) -> None:
-        """优先 watchdog；缺失或失败回落 2s 去抖轮询（watcher='poll'）。L"""
-```
-
-约束：
-- 扫描**必须**通过 `ctx.items.replace_source(source_id, items)` 落库。
-- 单个源抛异常 → 该源记 `source_error`，其它源照常；**不**清空既有条目。
-- 热刷新去抖 800ms～2s（可配 `plugins.<owner>.debounce_ms`），且**不**在 `apply` 内同步扫描。
-
----
-
-## 9. `ctx.icons` — 图标解析与缓存
-
-> ⚠️ 底座不提供此服务（属整合包），本节仅作重做参考，见文首说明。
-
-```python
-class IconSourceKind(str, Enum):
-    URL = "url"              # 网址 → favicon
-    PATH = "path"            # 本地文件 / .app / exe
-    BUILTIN = "builtin"      # 内置占位或包内资源
-    CACHE = "cache"          # 已在缓存中
-
-class IconRequest(BaseModel):
-    kind: IconSourceKind
-    target: str                 # 网址或绝对路径
-    title: str | None = None    # 用于生成字母占位
-
-class IconRef(BaseModel):
-    icon_id: str
-    url: str                     # "/api/icon/{icon_id}"
-    source: Literal["cache", "url", "path", "builtin", "placeholder", "letter"]
-    media_type: str = "image/png"
-
-class IconBinary(BaseModel):
-    data: bytes
-    media_type: str
-    etag: str
-    max_age: int = 604800        # 秒
-
-class IconCacheStats(BaseModel):
-    entries: int
-    bytes: int
-    hits: int
-    misses: int
-    failures: int
-
-class IconService(Protocol):
-    def resolve(self, request: IconRequest) -> IconRef:
-        """解析（必要时抓取/提取）并登记缓存。失败**不抛**：返回 placeholder/letter。
-        T，但抓取在队列线程完成；缓存命中原线程返回。"""
-
-    def get(self, icon_id: str) -> IconBinary | None:
-        """读缓存；未知 → None（HTTP 404 + 占位）。T"""
-
-    def prefetch(self, requests: Sequence[IconRequest]) -> None:
-        """批量预取，去重、限并发 4、单请求超时 5s。L"""
-
-    def default_ref(self) -> IconRef: ...
-    def clear(self) -> None: ...
-    def stats(self) -> IconCacheStats: ...
-```
-
-规则：
-- `icon_id = sha256(f"{source}:{normalized_target}")[:16]`，缓存文件 `<cache_dir>/icons/<icon_id>.png`，索引 `<cache_dir>/icons/index.json`。
-- 网址 favicon：`httpx` 取 `https://<host>/favicon.ico`，失败再试 `<origin>/favicon.png`；**只允许 http/https**，禁止跟随到内网地址（SSRF 防护：解析域名为 IP 后拒绝取值落在 RFC1918/loopback/link-local 的地址）。单文件上限 256 KB，超限丢弃。
-- 本地：Windows `ExtractIconExW`（`.exe/.lnk/.dll`）或 `SHGetFileInfoW`；macOS `.app` 读 `.icns`，其它 `sips`。归一化为最大边 256 的 PNG（有 `Pillow` 用 Pillow，否则内置最小 PNG 编码器只处理 32×32/256×256 原图）。
-- 全失败 → `letter` 占位（首字符 + 由 `title` 哈希决定的稳定色相），**不抛异常**。
-
----
-
-## 10. `ctx.browsers` — 浏览器探测与选择
-
-> ⚠️ 底座不提供此服务（属整合包），本节仅作重做参考，见文首说明。
-
-```python
-class BrowserFamily(str, Enum):
-    CHROMIUM = "chromium"
-    FIREFOX = "firefox"
-    SAFARI = "safari"
-    OTHER = "other"
-
-class BrowserInfo(BaseModel):
-    id: str                      # "edge" / "chrome" / "safari" / "custom:<hash8>"
-    name: str
-    family: BrowserFamily
-    executable: str
-    version: str | None = None
-    is_default: bool = False      # 系统默认
-    is_custom: bool = False       # 用户添加的便携版
-    profile_dir: str | None = None
-
-class BrowserService(Protocol):
-    def list(self, *, refresh: bool = False) -> list[BrowserInfo]:
-        """本机已安装（含自定义）。refresh=True 重扫磁盘。T（结果缓存 10 分钟）"""
-
-    def system_default(self) -> BrowserInfo | None: ...
-    def launcher_default(self) -> str:
-        """启动器专属默认：浏览器 id 或 "system"。T"""
-
-    def set_launcher_default(self, browser_id: str) -> None:
-        """持久化到 USER 层；"system" 表示跟随系统。L"""
-
-    def add_custom(self, executable: str, *, name: str | None = None) -> BrowserInfo:
-        """添加便携版 Chrome/Chromium 等；重复路径返回既有记录。L"""
-
-    def remove_custom(self, browser_id: str) -> None: ...
-
-    def resolve_target(self) -> BrowserInfo | None:
-        """启动器默认（非 system）→ 该浏览器；否则系统默认。T"""
-```
-
-探测来源：
-- Windows：注册表 `HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths\{msedge,chrome,firefox}.exe` + `SOFTWARE\Clients\StartMenuInternet` 子键；系统默认读 `HKCU\...\UrlAssociations\http\UserChoice\ProgId`。
-- macOS：`/Applications` 与 `~/Applications` 扫描 `*.app`（`Contents/MacOS/*`），系统默认读 `LSCopyDefaultHandlerForURLScheme` 或 `defaults read com.apple.LaunchServices` 的 `https` 处理程序。
-- 任何探测异常 → 记录诊断，返回已收集到的部分结果，**不抛**。
-
----
-
-## 11. `ctx.opener` — 统一启动执行器
-
-> ⚠️ 底座不提供此服务（属整合包），本节仅作重做参考，见文首说明。
-
-```python
-class OpenRequest(BaseModel):
-    kind: ItemKind
-    target: str
-    args: list[str] = []
-    cwd: str | None = None
-    item_id: str | None = None
-    new_window: bool = False
-    source: str | None = None
-
-class OpenResult(BaseModel):
-    ok: bool
-    kind: ItemKind
-    launched: str                 # 实际被执行的目标（浏览器路径 / 程序 / URL）
-    browser_id: str | None = None
-    pid: int | None = None
-    error: str | None = None
-
-class OpenerService(Protocol):
-    def open(self, request: OpenRequest) -> OpenResult:
-        """经 waterfall('open/request') 预处理后执行。失败返回 ok=False，不抛。L"""
-
-    def open_item(self, item_id: str) -> OpenResult:
-        """从 ctx.items 取条目后 open；未知 id → UnknownEntityError。T"""
-```
-
-执行规则：
-- `kind=url`：目标浏览器 = `ctx.browsers.resolve_target()`；`new_window` 为真则追加该浏览器的新窗口参数（Chromium `--new-window`），否则直接以 URL 为参数启动。**不**用 `webbrowser` 模块（无法保证浏览器选择）。
-- `kind=script`：按后缀分派（`.py` → `sys.executable`；`.ps1` → `powershell -File`；`.cmd/.bat` → `cmd /c`；`.sh` → `/bin/sh`；其余按 `app` 处理）。
-- `kind=app` / `file`：Windows `os.startfile`（macOS `open -a` 或 `open`）。
-- `kind=command`：**仅**允许来自本地扫描的条目；参数以列表形式传入，不经 shell（禁止 `shell=True`）。
-- 所有启动均为 `subprocess.Popen`（列表参数、`close_fds=True`、不继承 stdout），记录 `pid`。
-- 目标不存在 → `ok=False, error="target_missing"`（HTTP 404）。
-
----
-
-## 12. `ctx.tools.search` — 搜索引擎与深链
-
-> ⚠️ 底座不提供此服务（属整合包），本节仅作重做参考，见文首说明。
-
-```python
-class SearchKind(str, Enum):
-    WEB = "web"            # 外网搜索引擎，模板含 {q}
-    INTERNAL = "internal"  # 内网深链模板，含若干 {param}
-
-class SearchParam(BaseModel):
-    key: str                        # 模板占位名，如 "sn"
-    label: str                      # 前端弹窗字段标题
-    placeholder: str | None = None
-    required: bool = True
-    default: str | None = None
-    pattern: str | None = None      # 正则（前端 + 后端双向校验）
-    secret: bool = False            # 前端用 password 输入
-    multiline: bool = False
-
-class SearchEngine(BaseModel):
-    id: str
-    name: str
-    kind: SearchKind
-    template: str                   # "https://www.bing.com/search?q={q}"
-    params: list[SearchParam] = []  # INTERNAL 必填非空；WEB 通常为空
-    keywords: list[str] = []        # 触发前缀，如 ["bing", "b"]
-    icon: IconRef | None = None
-    order: int = 0
-    enabled: bool = True
-    origin: Literal["builtin", "user"] = "builtin"
-    description: str = ""
-
-class SearchEngineInput(BaseModel):
-    """POST /api/search/engines 的请求体；id 存在即 upsert。"""
-    id: str | None = None
-    name: str
-    kind: SearchKind
-    template: str
-    params: list[SearchParam] = []
-    keywords: list[str] = []
-    order: int = 0
-    enabled: bool = True
-    description: str = ""
-
-class SearchService(Protocol):
-    def engines(self, *, kind: SearchKind | None = None, include_disabled: bool = False) -> list[SearchEngine]:
-        """按 (order, name) 排序。T"""
-
-    def get(self, engine_id: str) -> SearchEngine: ...              # 未知 → UnknownEntityError
-
-    def upsert(self, engine: SearchEngineInput) -> SearchEngine:
-        """新增或整段替换；用户引擎落 USER 层配置，内置引擎不可删只能禁用。L"""
-
-    def remove(self, engine_id: str) -> None:
-        """仅允许删除 origin=user。内置 → InvalidRequestError。L"""
-
-    def build(self, engine_id: str, values: Mapping[str, str]) -> str:
-        """模板替换为最终 URL。T
-
-        规则：
-        1. 占位语法 {name}；WEB 引擎必须有 {q}，取 values["q"]。
-        2. 值统一 urllib.parse.quote(value, safe="") 后替换（防止注入）。
-        3. 缺必填参数 → MissingParamError(details={'param': key})。
-        4. pattern 不匹配 → InvalidRequestError。
-        5. 模板中出现未声明的占位符 → InvalidRequestError。
-        6. 结果 URL 必须 http/https，否则 InvalidRequestError。
-        """
-
-    def launch(self, engine_id: str, values: Mapping[str, str]) -> OpenResult:
-        """build() 后交给 ctx.opener.open(kind=url)。L"""
-```
-
-**内置引擎**（M0）：`bing`、`google`、`baidu`、`duckduckgo`（WEB）；内置深链示例（INTERNAL，默认禁用，需用户填 host）：
-`{"id":"intranet.sn","name":"内网 SN 查单","template":"http://{host}/ssss?sn={sn}","params":[{"key":"host","label":"内网域名"},{"key":"sn","label":"SN"}]}`。
-
----
-
-## 13. `ctx.paths` — 路径打开与定位
-
-> 内核保留键（0.7.0 引入）。打开目录/文件属于底座**稳定能力**：任何 UI 都需要"打开文件夹"按钮，
-> 任何整合包都需要在资源管理器里定位一个启动项。因此它由内核装配（`owner="kernel"`），不由插件提供。
+> 内核保留键（0.7.0 引入）。打开目录/文件属于底座**稳定能力**：UI 需要"打开文件夹"按钮，
+> 插件也需要在资源管理器里定位文件。因此它由内核装配（`owner="kernel"`），不由插件提供。
 
 ```python
 class PathKey(str, Enum):
@@ -1458,8 +1093,8 @@ class PathsService(Protocol):
 语义：
 
 - **Python 层不设限**：`open_path` / `reveal_path` 接受任意路径；插件已经知道具体目标时直接用，
-  不必绕枚举（整合包的 opener 就是这样消费它的）。
-- **HTTP 层只接受枚举**：`POST /api/shell/open`（[http-api.md §9.3](http-api.md)）的 `key` 只能是
+  不必绕枚举。
+- **HTTP 层只接受枚举**：`POST /api/shell/open`（[http-api.md §6.3](http-api.md)）的 `key` 只能是
   `PathKey` 之一；浏览器无法通过该端点打开任意本地文件。
 - `home_dir` 与 `data_dir` 同值（Home 即数据目录）；`plugins_dir` = `<home>/plugins`，
   `plugin_data_dir` = `<home>/plugin-data`（其下才是逐插件目录）。
@@ -1473,13 +1108,11 @@ class PathsService(Protocol):
 
 ---
 
-## 14. 索引
+## 8. 索引
 
-### 14.1 键 → 协议 → 拥有者
+### 8.1 键 → 协议 → 拥有者
 
-> ⚠️ 下表中 `items` / `scanner` / `icons` / `browsers` / `opener` / `tools.search` 六行
-> **底座不提供**（见文首说明）；它们的“默认拥有者”是整合包的插件 id，底座里不存在这些插件。
-> 底座实际装配的只有前四行（内核保留）与 `webui` / `themes` 两行。
+底座实际装配这六项：
 
 | 键 | 协议 | 默认拥有者 | 内核保留 |
 |---|---|---|---|
@@ -1489,18 +1122,10 @@ class PathsService(Protocol):
 | `paths` | `PathsService` | kernel | ✅ |
 | `webui` | `WebUIHost` | `baseui` | ❌ |
 | `themes` | `ThemeService` | `core.themes` | ❌ |
-| `items` | `ItemRegistry` | `core.items` | ❌ |
-| `scanner` | `ScannerService` | `core.scanner` | ❌ |
-| `icons` | `IconService` | `core.icons` | ❌ |
-| `browsers` | `BrowserService` | `core.browsers` | ❌ |
-| `opener` | `OpenerService` | `core.opener` | ❌ |
-| `tools.search` | `SearchService` | `core.search` | ❌ |
 
-### 14.2 依赖关系（`inject` 建议）
+### 8.2 依赖关系（`inject` 建议）
 
-> ⚠️ 底座实际装配的只有 `baseui` / `core.themes` / `tray` / `shell` 四个插件，
-> 其中 `baseui` 的 `inject` 是 `("http", "themes")`（见 `plugins/baseui/__init__.py`）。
-> 下面代码块里其余各行属于整合包，底座里没有这些插件。
+底座内置四个插件；`tray` / `shell` 可选：
 
 ```text
 baseui      → webui;       inject: http, themes
@@ -1508,19 +1133,9 @@ core.themes → themes;      inject: (none)
 tray        → (none);      inject: (none)          # 可选
 shell       → (none);      inject: http            # 可选
 # 内核保留键 config / plugins / http / paths 恒可用，不需要 inject
-
-# —— 以下属整合包，底座不提供（见文首说明）——
-core.items   → items
-core.scanner → scanner;    inject: items
-core.icons   → icons
-core.browsers→ browsers
-core.opener  → opener;     inject: browsers, items
-core.search  → tools.search; inject: opener, icons
-folders      → (source);   inject: scanner
-shortcuts    → (source);   inject: scanner
 ```
 
-### 14.3 事件（payload 类型）
+### 8.3 事件（payload 类型）
 
 | 事件 | 模式 | Payload |
 |---|---|---|
@@ -1528,14 +1143,10 @@ shortcuts    → (source);   inject: scanner
 | `app/stopping` | emit | `{}` |
 | `app/stop/request` | emit | `{reason:str}` |
 | `app/main_loop` | **bail** | `(app) -> bool | None`（首个非 `None` 接管主线程） |
+| `app/show/request` | emit | `{}`（托盘请求显示隐藏的原生窗口；无监听者时托盘回退到浏览器） |
 | `plugin/state` | emit* | `{plugin_id, state, error?}` |
 | `service/elect` | emit* | `ServiceRecord` |
-| `items/changed` | emit | `ItemDelta` |
 | `config/changed` | emit* | `{plugin_id, layer, restart_required}` |
 | `theme/changed` | emit | `{theme_id, mode}` |
-| `scan/started` | emit | `{reason}` |
-| `scan/finished` | emit | `ScanResult` |
-| `open/request` | **waterfall** | `(OpenRequest, next) -> OpenResult` |
-| `icon/before_fetch` | bail | `(IconRequest) -> bytes | None`（外部提供图标字节） |
 
 `emit*` = T1b 控制事件：提交后按 owner 执行道异步投递（同一订阅者 FIFO），可能因有界邮箱溢出丢弃最旧通知；其余 `emit` 保持同步。控制事件不能替代状态查询；`config/changed` 只在配置与运行结果最终确定后发出。`plugin/state` 的 `state` 取全部公开 `PluginState` 值，包括 `applying` / `reloading`。

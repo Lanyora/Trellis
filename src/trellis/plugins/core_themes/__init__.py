@@ -1,6 +1,6 @@
 """``core.themes`` — the built-in ``ctx.themes`` provider.
 
-Contract: ``docs/ctx-contracts.md`` §6/§13.2, ``docs/http-api.md`` §3.4/§8.1/§8.2
+Contract: ``docs/ctx-contracts.md`` §6, ``docs/http-api.md`` §3.4/§5.1/§5.2
 and ``docs/plugin-api.md`` §1–§4.
 
 The plugin is a thin shell: it owns the service instance, seeds the two bundled

@@ -1,6 +1,6 @@
 """``ctx.paths`` — opening and revealing files/directories in the desktop shell.
 
-Contract: ``docs/ctx-contracts.md`` §13 and ``docs/http-api.md`` §9.3.
+Contract: ``docs/ctx-contracts.md`` §7 and ``docs/http-api.md`` §6.3.
 
 Design notes
 ------------
@@ -163,7 +163,7 @@ def _default_spawn(argv: list[str]) -> None:
 
 
 class DefaultPathsService:
-    """The kernel ``ctx.paths`` implementation (``docs/ctx-contracts.md`` §13)."""
+    """The kernel ``ctx.paths`` implementation (``docs/ctx-contracts.md`` §7)."""
 
     def __init__(
         self,

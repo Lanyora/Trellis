@@ -136,7 +136,7 @@ class ConfigConflictError(TrellisError):
     effective content revision, so another writer changed the value first. The
     write is rejected *before* touching the filesystem. ``details`` carries the
     three contract keys (``plugin_id`` / ``expected_revision`` /
-    ``current_revision``) documented in ``docs/http-api.md`` §7.
+    ``current_revision``) documented in ``docs/http-api.md`` §4.
     """
 
     code = "config_conflict"

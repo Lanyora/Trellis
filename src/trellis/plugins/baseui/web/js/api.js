@@ -1,4 +1,4 @@
-/* The one and only transport to the launcher (http-api.md §1, §10).
+/* The one and only transport to the app (http-api.md §1, §4).
  *
  * Rules encoded here so no caller can forget them:
  *  - every non-GET/HEAD request carries `X-Trellis-Client: webui` (CSRF guard);
@@ -95,15 +95,14 @@ export async function request(path, options = {}) {
 }
 
 export const api = {
-  // Scan directories are supplied by the integration package (Trellis-work).
-  // The built-in system view only calls this when the host declares the
-  // "folders" capability, so this is an optional integration hook rather than
-  // a base endpoint (the base itself does not serve /api/folders).
+  // Scan directories are an optional integration hook: the built-in system
+  // view calls this only when the host declares the "folders" capability. The
+  // base itself does not serve /api/folders.
   folders: () => request("/api/folders"),
 
-  // plugins / themes (http-api.md §7, §8)
+  // plugins / themes (http-api.md §4, §5)
   plugins: () => request("/api/plugins"),
-  // Optional CAS token (`http-api.md` §7.1). The two plugin writes use different
+  // Optional CAS token (`http-api.md` §4.1). The two plugin writes use different
   // token domains: toggle = global `disabled` list revision, config = that
   // plugin's `config_revision`. An empty/missing string means "no config service"
   // and keeps the legacy body without the CAS field.
@@ -128,7 +127,7 @@ export const api = {
     });
   },
 
-  // workbench presets (http-api.md §7.4, workbenches.md)
+  // workbench presets (http-api.md §4.4, workbenches.md)
   workbenches: () => request("/api/workbenches"),
   workbench: (workbenchId) =>
     request(`/api/workbenches/${encodeURIComponent(workbenchId)}`),
@@ -138,7 +137,7 @@ export const api = {
       body: {},
     }),
 
-  // Imported backgrounds (baseui 0.7.0, http-api.md §8.5): one content-addressed
+  // Imported backgrounds (baseui 0.7.0, http-api.md §5.5): one content-addressed
   // file per image; the client downsizes with canvas before uploading.
   uploadBackground: ({ contentType, data }) =>
     request("/api/baseui/backgrounds", {
@@ -157,13 +156,13 @@ export const api = {
       body: mode ? { theme_id: themeId, mode } : { theme_id: themeId },
     }),
 
-  // webui slots / system (http-api.md §8.3, §9)
+  // webui slots / system (http-api.md §5.3, §6)
   widgets: () => request("/api/webui/widgets"),
   webuiSettings: () => request("/api/webui/settings"),
   health: () => request("/api/health"),
   jobs: () => request("/api/jobs"),
 
-  // kernel open / reveal of a well-known location (http-api.md §9.3).
+  // kernel open / reveal of a well-known location (http-api.md §6.3).
   // Only the documented enum keys are accepted — never an arbitrary path.
   openPath: (key, action = "open") =>
     request("/api/shell/open", { method: "POST", body: { key, action } }),
@@ -182,12 +181,9 @@ export function explainError(error) {
     forbidden: "请求被拒绝：可能是 token 或客户端请求头缺失。",
     not_found: "服务或资源不存在（对应插件可能未启用）。",
     unknown_plugin: "未知插件 id。",
-    unknown_engine: "未知搜索引擎。",
-    builtin_engine_immutable: "内置引擎不可删除，可将其禁用。",
     unknown_theme: "未知主题。",
     missing_param: "缺少必填参数。",
     target_missing: "目标路径不存在（可能尚未生成）。",
-    template_error: "URL 模板不合法。",
     invalid_request: "请求参数不合法。",
     config_invalid: "配置校验失败。",
     config_conflict: "配置已被其他会话修改，请刷新后再保存。",
@@ -198,7 +194,6 @@ export function explainError(error) {
     workbench_state_invalid: "工作台状态文件有问题，优先级覆盖未生效。",
     capability_unavailable: "当前 UI 未声明该能力。",
     service_unavailable: "对应服务尚未就绪。",
-    scan_in_progress: "已有扫描正在进行，请稍后再试。",
     payload_too_large: "上传内容超过服务端上限（16 MiB），请换一张更小的图片。",
     unsupported_media_type: "请求体必须是 application/json。",
     internal_error: "服务内部错误，详见启动器日志。",
@@ -206,7 +201,7 @@ export function explainError(error) {
   return table[code] || error?.message || "未知错误";
 }
 
-/** Human-readable explanation for `POST /api/shell/open` failures (http-api.md §9.3). */
+/** Human-readable explanation for `POST /api/shell/open` failures (http-api.md §6.3). */
 export function explainOpenError(error) {
   if (error?.code === "target_missing") return "目标路径还不存在（可能尚未生成）。";
   if (error?.code === "capability_unavailable") {
@@ -242,7 +237,7 @@ const BUSY_ACTION_TEXT = Object.freeze({
 
 /**
  * Turn a `503 plugin_write_busy` response into the concrete holder sentence
- * (http-api.md §7.2/§7.3). The rejected request's action and the holder's
+ * (http-api.md §4.2/§4.3). The rejected request's action and the holder's
  * action/state both come from `error.details`; never infer them from config.
  */
 export function explainWriteBusy(error) {

@@ -259,9 +259,8 @@ class DefaultHttpHost:
         # Directory-plugin assets: ``/plugin-assets/<plugin_id>/<path…>``. Registered
         # as a prefix route because ``{path}`` route parameters match a single segment.
         router.route("GET", PLUGIN_ASSETS_PREFIX, self.handle_plugin_asset, match="prefix")
-        # Kernel-owned open / reveal for the documented well-known locations. Never
-        # ``/api/open``: that path is the integration package's CORE contract for
-        # opening *items* (``docs/http-api.md`` §4.3).
+        # Kernel-owned open / reveal for the documented well-known locations
+        # (``docs/http-api.md`` §6.3); arbitrary paths are never accepted here.
         router.route("POST", "/api/shell/open", self.handle_shell_open)
 
     # ── directory-plugin assets (``plugin-api.md`` §6) ───────────────────
@@ -348,7 +347,7 @@ class DefaultHttpHost:
             headers={"Cache-Control": cache, "X-Content-Type-Options": "nosniff"},
         )
 
-    # ── kernel: open / reveal a well-known path (``http-api.md`` §9.3) ────
+    # ── kernel: open / reveal a well-known path (``http-api.md`` §6.3) ────
 
     def handle_shell_open(self, request: HttpRequest) -> HttpResponse:
         """``POST /api/shell/open`` — enum-only open/reveal of a known location.
@@ -450,8 +449,7 @@ class DefaultHttpHost:
             "plugin_data_dir": str(Path(home) / "plugin-data") if home else "",
             "portable": self._portable,
             "theme": "default",
-            "counts": {"items": 0, "plugins": {}},
-            "scan": {"watching": False, "watcher": "off", "last_finished_at": None},
+            "counts": {"plugins": {}},
             "warnings": [],
         }
         if ctx is None:
@@ -468,24 +466,10 @@ class DefaultHttpHost:
                     payload["status"] = "degraded"
                 if plugin_counts.get("waiting", 0):
                     payload["readiness"]["plugins"] = "waiting"
-        items = ctx.get("items")
-        if items is not None:
-            with contextlib.suppress(Exception):
-                payload["counts"]["items"] = int(items.snapshot().count)
         themes = ctx.get("themes")
         if themes is not None:
             with contextlib.suppress(Exception):
                 payload["theme"] = themes.active()
-        scanner = ctx.get("scanner")
-        if scanner is not None:
-            with contextlib.suppress(Exception):
-                status = scanner.status()
-                last = getattr(status, "last", None)
-                payload["scan"] = {
-                    "watching": bool(getattr(status, "watching", False)),
-                    "watcher": getattr(status, "watcher", "off"),
-                    "last_finished_at": getattr(last, "finished_at", None) if last else None,
-                }
         for diagnostic in ctx.diagnostics():
             if diagnostic.get("level") in ("warning", "error"):
                 code = str(diagnostic.get("code") or "warning")

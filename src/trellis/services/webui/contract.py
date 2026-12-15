@@ -52,7 +52,7 @@ DEFAULT_THEME_ID = "default"
 
 #: Widget mount points. ``settings.panels`` used to be listed here but is not a
 #: widget slot at all — setting extensions are served by ``GET /api/webui/settings``
-#: as ``SettingPanel`` records (``http-api.md`` §8.3/§8.4).
+#: as ``SettingPanel`` records (``http-api.md`` §5.3/§5.4).
 SLOT_KEYS: tuple[str, ...] = (
     "workspace.cards",
     "workspace.top",
@@ -205,7 +205,7 @@ class WebUIHost(Protocol):
     def setting_panels(self) -> list[SettingPanel]: ...
 
     # Additive frontend-extension surface (baseui 0.6.0): integration packages
-    # (Trellis-work) register views / settings sections / asset roots here.
+    # (integration plugins) register views / settings sections / asset roots here.
     def declare_capability(self, name: str) -> None: ...
 
     def register_view(self, contribution: Mapping[str, Any]) -> Disposer: ...

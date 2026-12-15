@@ -39,4 +39,3 @@ def test_pyproject_declares_entry_point_and_package() -> None:
     assert 'requires-python = ">=3.10"' in text
     assert "pydantic>=2.10" in text
     assert "PyYAML>=6.0" in text
-    assert "httpx>=0.27" in text

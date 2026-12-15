@@ -76,12 +76,14 @@ def test_trellis_home_falls_back_and_yora_home_wins(
     assert resolved.details.get("env_var") == "YORA_HOME"
 
 
-def test_saved_first_run_choice_is_used_when_no_higher_layer_wins(
+def test_legacy_saved_choice_is_used_when_no_higher_layer_wins(
     tmp_path: Path, monkeypatch: Any
 ) -> None:
     user = _fake_user(tmp_path, monkeypatch)
     chosen = tmp_path / "chosen-home"
-    choice_file = runtime.save_home_choice(chosen)
+    choice_file = runtime.home_choice_file()
+    choice_file.parent.mkdir(parents=True, exist_ok=True)
+    choice_file.write_text(f"{chosen}\n", encoding="utf-8")
 
     assert choice_file == user / ".yora" / "trellis-location.txt"
     assert choice_file.read_text(encoding="utf-8").strip() == str(chosen)
@@ -110,7 +112,9 @@ def test_cli_env_and_portable_override_saved_choice(
 ) -> None:
     _fake_user(tmp_path, monkeypatch)
     chosen = tmp_path / "saved-home"
-    runtime.save_home_choice(chosen)
+    choice_file = runtime.home_choice_file()
+    choice_file.parent.mkdir(parents=True, exist_ok=True)
+    choice_file.write_text(f"{chosen}\n", encoding="utf-8")
 
     env_home = tmp_path / "env-home"
     monkeypatch.setenv("YORA_HOME", str(env_home))
@@ -130,41 +134,6 @@ def test_cli_env_and_portable_override_saved_choice(
     portable_paths = runtime.resolve_paths(app_dir=app_home)
     assert portable_paths.home_dir == app_home / "data"
     assert portable_paths.home_source == "portable"
-
-
-def test_home_chooser_runs_once_and_persists_its_choice(
-    tmp_path: Path, monkeypatch: Any
-) -> None:
-    user = _fake_user(tmp_path, monkeypatch)
-    chosen = tmp_path / "picked-home"
-    offered: list[Path] = []
-
-    def chooser(default: Path) -> Path:
-        offered.append(default)
-        return chosen
-
-    paths = runtime.resolve_paths(home_chooser=chooser)
-    assert offered == [user / ".yora" / "trellis"]
-    assert paths.home_dir == chosen
-    assert paths.home_source == "saved"
-    assert runtime.saved_home() == chosen
-
-    def unexpected_chooser(default: Path) -> Path:
-        raise AssertionError("saved choice must suppress the chooser")
-
-    again = runtime.resolve_paths(home_chooser=unexpected_chooser)
-    assert again.home_dir == chosen
-    assert again.home_source == "saved"
-
-
-def test_home_chooser_cancel_falls_back_without_recording(
-    tmp_path: Path, monkeypatch: Any
-) -> None:
-    user = _fake_user(tmp_path, monkeypatch)
-    paths = runtime.resolve_paths(home_chooser=lambda _default: None)
-    assert paths.home_dir == user / ".yora" / "trellis"
-    assert paths.home_source == "default_home"
-    assert not runtime.home_choice_file().exists()
 
 
 # ── CLI precedence ─────────────────────────────────────────────────────────
@@ -256,11 +225,11 @@ def test_ensure_layout_creates_the_documented_home(tmp_path: Path) -> None:
         paths.logs_dir,
         paths.plugins_dir,
         paths.plugin_data_dir,
-        paths.icons_dir,
+        paths.cache_dir,
     ):
         assert directory.is_dir(), directory
     assert paths.plugin_data_dir == paths.home_dir / "plugin-data"
-    assert paths.icons_dir == paths.home_dir / "cache" / "icons"
+    assert paths.cache_dir == paths.home_dir / "cache"
 
 
 # ── multi-home isolation ───────────────────────────────────────────────────

@@ -1,7 +1,8 @@
 /* Built-in view: read-only system snapshot.
  *
  * Data comes exclusively from the documented HTTP API (`/api/health`,
- * `/api/plugins`, `/api/jobs`, `/api/folders`); nothing is cached across sessions. The view
+ * `/api/plugins`, `/api/jobs`, plus `/api/folders` only when the optional
+ * "folders" capability is declared); nothing is cached across sessions. The view
  * is a second contribution registered exactly like a plugin would register one,
  * which is what proves the shell stays thin (U1 acceptance).
  *
@@ -11,7 +12,7 @@
  */
 
 import { hasCapability } from "../../js/boot.js";
-import { badge, clear, el, fmtAgo, fmtDuration, fmtNumber, pathActions, pluginIcon } from "../../js/ui.js";
+import { badge, clear, el, fmtDuration, pathActions, pluginIcon } from "../../js/ui.js";
 import { startUptimeTicker } from "../../js/uptime.js";
 
 export const UI_API = 1;
@@ -147,9 +148,9 @@ function mount(root, props = {}) {
       refreshButton.disabled = true;
       setMeta("正在刷新…");
     }
-    // `/api/folders` belongs to the integration package (Trellis-work). The base
-    // shell must not call a route no plugin serves (browser console 404), so the
-    // scan-directory block is only fetched when the host declares the capability.
+    // `/api/folders` is an optional integration hook. Never call a route no
+    // plugin serves (browser console 404): fetch it only when the host declares
+    // the "folders" capability.
     const foldersRequest = hasCapability("folders") ? api.folders() : Promise.resolve(null);
     const [health, plugins, folders, jobs] = await Promise.allSettled([
       api.health(),
@@ -193,7 +194,6 @@ function mount(root, props = {}) {
     clear(body);
     const counts = healthData?.counts || {};
     const pluginCounts = counts.plugins || {};
-    const scan = healthData?.scan || {};
     // 运行时长：快照值 + 本地 1s 走字（T03）；30s 后静默重拉整份快照。
     const uptimeText = el("span", { text: fmtDuration(healthData?.uptime_s) });
 
@@ -203,18 +203,11 @@ function mount(root, props = {}) {
         row("版本", String(healthData?.version || "—")),
         row("端口", String(healthData?.port ?? "—")),
         row("运行时长", uptimeText),
-        row("启动项", fmtNumber(counts.items ?? 0)),
         row(
           "插件",
           `${pluginCounts.active ?? 0} 运行 / ${pluginCounts.overridden ?? 0} 覆盖 / ${
             pluginCounts.failed ?? 0
           } 失败`,
-        ),
-        row(
-          "扫描",
-          scan.watching
-            ? `监听中 · 上次完成 ${fmtAgo(scan.last_finished_at)}`
-            : "未监听",
         ),
         dirRow("Home", "home_dir", healthData?.home_dir),
         dirRow("数据目录", "data_dir", healthData?.data_dir),
@@ -233,32 +226,34 @@ function mount(root, props = {}) {
       ),
     );
 
-    // ── scan roots ────────────────────────────────────────────────────────
-    const roots = Array.isArray(folderData?.roots) ? folderData.roots : [];
-    body.append(
-      group(
-        "扫描目录",
-        roots.map((item) => {
-          const path = String(item?.path ?? "");
-          return el(
-            "div",
-            { class: "kv__row" },
-            el(
-              "dt",
-              {},
-              item?.enabled === false ? badge("已禁用", "warn") : badge("启用中", "ok"),
-            ),
-            el(
-              "dd",
-              {},
-              item?.enabled === false ? badge("已禁用", "warn") : badge("启用中", "ok"),
-              pathActions({ path }),
-            ),
-          );
-        }),
-        { empty: "尚未添加扫描目录。" },
-      ),
-    );
+    // ── scan roots (optional integration hook) ─────────────────────────────
+    if (hasCapability("folders")) {
+      const roots = Array.isArray(folderData?.roots) ? folderData.roots : [];
+      body.append(
+        group(
+          "扫描目录",
+          roots.map((item) => {
+            const path = String(item?.path ?? "");
+            return el(
+              "div",
+              { class: "kv__row" },
+              el(
+                "dt",
+                {},
+                item?.enabled === false ? badge("已禁用", "warn") : badge("启用中", "ok"),
+              ),
+              el(
+                "dd",
+                {},
+                item?.enabled === false ? badge("已禁用", "warn") : badge("启用中", "ok"),
+                pathActions({ path }),
+              ),
+            );
+          }),
+          { empty: "尚未添加扫描目录。" },
+        ),
+      );
+    }
 
     // ── plugins ───────────────────────────────────────────────────────────
     const pluginList = Array.isArray(pluginData?.plugins) ? pluginData.plugins : [];

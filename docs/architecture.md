@@ -5,15 +5,15 @@
 
 ## 1. 目标与非目标
 
-**目标**：Windows + macOS 单二进制可分发的启动器 / 启动页。启动即用（毫秒级 HTTP 就绪），本地目录/快捷方式/网址/脚本聚合为可搜索网格，支持主题、浏览器选择、图标缓存、托盘、可选原生窗口，并通过插件架构允许第三方整体替换 UI。
+**目标**：一个可在 Windows + macOS 本地运行的 Python 微核底座。内核很小，负责启动、配置、插件生命周期、HTTP 宿主和少量基础服务；功能以插件为单位组合，默认 UI 与托盘/原生窗口也由插件提供。启动即用，HTTP 只绑定回环地址，并通过插件覆盖机制允许第三方整体替换 UI。
 
-**非目标**：不做通用文件管理器、不做进程守护、不内嵌 Node/webpack/前端构建链、不引入 `asyncio` 事件循环、不做多用户/远程访问（仅回环）。
+**非目标**：底座不内置业务（条目、扫描、搜索、业务网格等均由下游插件提供）；不做通用文件管理器、不做进程守护、不内嵌 Node/webpack/前端构建链、不引入 `asyncio` 事件循环、不做多用户/远程访问（仅回环）。
 
 **不可协商的不变量**（违反即视为架构腐化）：
 
 | # | 不变量 |
 |---|---|
-| I1 | 内核不含任何业务逻辑。扫描、图标、托盘、UI 全部是插件。 |
+| I1 | 内核不含任何业务逻辑。托盘、UI 与业务能力全部是插件。 |
 | I2 | 插件之间**只通过 `ctx` 服务键**耦合，禁止 `import` 另一个插件的实现模块。 |
 | I3 | 任何注册都返回 `Disposer`；卸载时逆序回卷，必须验证"dispose 后消失"。 |
 | I4 | 配置**整段替换，不深合并**（见 §7）。 |
@@ -31,10 +31,9 @@
 │ L3 UI 层         baseui 插件 → ctx.webui（priority 0，可被整体覆盖）     │
 │                  widgets / settings panels / themes 资源                │
 ├──────────────────────────────────────────────────────────────────────┤
-│ L2 能力插件层    folders · shortcuts · tray · 第三方插件                │
+│ L2 第三方插件    任意能力插件（底座不预置业务）                          │
 ├──────────────────────────────────────────────────────────────────────┤
-│ L1 核心插件服务  items · scanner · icons · browsers · opener ·          │
-│                  tools.search · themes · baseui                         │
+│ L1 核心插件服务  themes（core.themes） · webui（baseui）                │
 ├──────────────────────────────────────────────────────────────────────┤
 │ L0 微内核        Context · EffectStack · Events · Jobs · Loader · Errors│
 │                  （内核保留服务：config / plugins / http / paths）       │
@@ -61,7 +60,7 @@ T1b 起除原有 Context/Effect/Events/Loader/PluginMeta 外，还包含不可�
 
 ### 3.1 Context —— 服务仓库
 
-- 服务以**点号键**登记：`webui`、`tools.search`、`themes`。
+- 服务以**点号键**登记：`webui`、`themes`、`acme.echo`。
 - 键命名：`^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)*$`。`ctx.<key>` 只是访问器写法，注册表内部存裸键。
 - `ctx.get(key)` 未就绪返回 `None`；`ctx.require(key)` 未就绪抛 `ServiceUnavailableError`，并做 `isinstance` 契约校验，不匹配抛 `ServiceMismatchError`。
 - Context 同时是事件总线（`on` / `off` / `emit` / `waterfall` / `serial` / `bail` / `parallel`）与 effect 作用域（`effect(setup)`）。
@@ -92,7 +91,7 @@ T1b 起除原有 Context/Effect/Events/Loader/PluginMeta 外，还包含不可�
 
 | 模式 | 是否等待 | 顺序 | 返回值 | 用途 |
 |---|---|---|---|---|
-| `emit` | 否 | 注册序 | 无 | 通知（`items/changed`） |
+| `emit` | 否 | 注册序 | 无 | 通知（`plugin/state`、`theme/changed`） |
 | `waterfall` | 否 | 注册序，收 `next` | 有 | **运行时覆盖点**：不调 `next()` 即短路接管 |
 | `serial` | 是 | 注册序 | 有 | 关停、落盘等需要定序的串行工作 |
 | `bail` | 否 | 注册序，首个非 `None` 即停 | 有 | 策略裁决（如"谁来处理这个 URL"） |
@@ -107,7 +106,7 @@ T1b 起除原有 Context/Effect/Events/Loader/PluginMeta 外，还包含不可�
 ```python
 @dataclass(frozen=True, slots=True)
 class PluginEntry:
-    id: str                 # "core.items" / "baseui" / "acme.darkui"
+    id: str                 # "core.themes" / "baseui" / "acme.darkui"
     module: str             # import 路径或文件路径
     config: dict[str, Any]  # 整段替换后的配置
     group: str | None       # 预留：分组禁用
@@ -134,10 +133,10 @@ TrellisError
 | DSH 原则 | 本项目落地 | 违规判定 |
 |---|---|---|
 | 无特权内核 | 内核只保留微内核基础设施（Context/Effect/Events/Lanes/Jobs/Loader 等），不含业务服务；L1 服务实现全部在 `services/`，并以插件壳挂载 | 内核里出现 `open()` 扫目录、`subprocess` 拉起 |
-| Service Key 寻址 + `inject` | 插件声明 `inject=("items","scanner")`，由 Loader 拓扑排序；未满足 → `waiting` | 插件 `from trellis.services.icons import ...` |
+| Service Key 寻址 + `inject` | 插件声明 `inject=("http","themes")`，由 Loader 拓扑排序；未满足 → `waiting` | 插件 `from trellis.services.webui import ...` 直接依赖实现 |
 | 注册即可逆副作用 | `ctx.effect()` / 服务 `register_*` 返回 `Disposer` | 注册后无 disposer；测试未验证卸载 |
 | 分层 + Patch 整段替换 | `defaults → profile → user → cli`，按插件 id 整段替换 | 出现递归 dict 合并 |
-| 能力缝 Provider 模式 | `icons`/`browsers`/`opener`/`scanner` 都是"定义 + 默认实现 + 消费者"三段；`scanner.register_source()` 允许 `shortcuts` 挂载源 | `scanner` 内部硬编码 `.lnk` 解析 |
+| 能力缝 Provider 模式 | 核心服务按"定义 + 默认实现 + 消费者"三段拆分；任何插件都可以用更高的 `priority` 提供同键实现 | 消费者直接 import 默认实现或把提供者写死 |
 | 启动失败矩阵 | 见 §10：required 停启动，optional 告警继续 | 某个第三方插件异常导致白屏 |
 | 只读 inventory | `GET /api/plugins` 是快照投影，不缓存第二份真相 | 维护一份与 Loader 平行的状态表 |
 | 配置 Contract = Schema | 每插件 `Config` 必为 pydantic 模型，可导出 JSON Schema | `apply` 里手工 `config.get("x", 0)` 校验 |
@@ -149,9 +148,7 @@ TrellisError
 
 键的完整签名在 [ctx-contracts.md](ctx-contracts.md)。此处只定归属与保留关系。
 
-> ⚠️ 下表中 `items` / `scanner` / `icons` / `browsers` / `opener` / `tools.search` 六行
-> **底座不提供**——它们属于整合包，底座里既没有这些服务实现，也没有 `core.*` 插件。
-> 底座实际装配的是四个内核保留键 + `themes`（`core.themes`）+ `webui`（`baseui`）。
+底座只装配四个内核保留键 + `themes`（`core.themes`）+ `webui`（`baseui`）：
 
 | 键 | 类型 | 拥有者（默认插件） | priority | 可覆盖 |
 |---|---|---|---|---|
@@ -159,20 +156,13 @@ TrellisError
 | `plugins` | 内核保留 | kernel | `KERNEL_PRIORITY` | ❌ |
 | `http` | 内核保留 | kernel | `KERNEL_PRIORITY` | ❌ |
 | `paths` | 内核保留（打开/定位路径） | kernel | `KERNEL_PRIORITY` | ❌ |
-| `items` | 独占 | `core.items` | 0 | ✅ |
-| `scanner` | 独占 + 源注册 | `core.scanner` | 0 | ✅ |
-| `icons` | 独占 | `core.icons` | 0 | ✅ |
-| `browsers` | 独占 | `core.browsers` | 0 | ✅ |
-| `opener` | 独占 | `core.opener` | 0 | ✅ |
-| `tools.search` | 独占（点号键示范） | `core.search` | 0 | ✅ |
 | `themes` | 独占 + 主题注册 | `core.themes` | 0 | ✅ |
 | `webui` | 独占 | `baseui` | 0 | ✅（主要覆盖点） |
 
 **priority 约定**：内核 `1_000_000`；内置 `0`；第三方扩展 `100–999`；整体替换 UI/主题等产品级覆盖 `1000+`。合法范围 `-10_000..999_999`。
 
 **底座内置插件 id**：`baseui` `core.themes` `tray` `shell`（后两个可选）。
-`core.items` `core.scanner` `core.icons` `core.browsers` `core.opener` `core.search` `folders` `shortcuts`
-属于整合包，底座不发布它们。
+其他能力由第三方插件或下游整合包提供，底座不预置业务插件。
 核心服务实现放 `services/`，插件壳放 `plugins/<id>/`（**标准包**：`__init__.py` + 资源/数据模块，
 baseui 0.8.0 起），只做 `ctx.provide` + 委派，不含业务逻辑。服务实现默认「一个 `ctx` 键一个模块」；
 `http` / `webui` 因为各自承担多条关注点改为**包**（`services/http/`、`services/webui/`），对内核与插件
@@ -192,9 +182,9 @@ baseui 0.8.0 起），只做 `ctx.provide` + 委派，不含业务逻辑。服�
   `/api/jobs`（T2 后台任务快照）等只读接口。
 - `WebUIHost` 必须实现核心三件事：`mount(router)`、`index_html()`、`static(path)`；`capabilities` 声明是否支持扩展能力。
 - **局部扩展**（不覆盖 UI 也能扩展）：`register_widget(Widget)` 工作站卡片/小组件槽位、`register_setting_panel(SettingPanel)` 设置面板。第三方 UI 若声明不支持的 capability，调用方需捕获 `CapabilityUnavailableError` 并降级。
-- **整体覆盖**：另一个插件以 `priority > 0` 提供 `webui` → 胜出者接管全部路由；`baseui` 变为 `overridden`，其 widget/panel 注册不再可达。这是**有意为之**的替换语义，前端契约以 [http-api.md](http-api.md) 为准，覆盖者必须实现同一套路由（或至少实现 `/`、`/api/items`、`/api/open`、`/api/icon/{id}`、`/api/health`）。
+- **整体覆盖**：另一个插件以 `priority > 0` 提供 `webui` → 胜出者接管 UI 路由；`baseui` 变为 `overridden`，其 widget/panel 注册不再可达。这是**有意为之**的替换语义，前端契约以 [http-api.md](http-api.md) 为准；覆盖者必须自己提供 `GET /` 与页面所需静态资源，内核路由（health/plugins/jobs/workbenches/shell open）仍由内核提供。
 - **T1b 事件过渡**：`service/elect` 等控制事件改为投递到监听者所有者的执行道，`baseui` 的异步监听可能晚于新 UI 的 `apply()`。为保持运行期替换 UI 不撞路由，`webui` 服务的新胜出者在提交后会等待旧胜出者执行道处理完当前事件（上限 5 秒）；这是兼容桥，T1c 改为提交时贡献表后应移除。
-- **搜索框边界**（baseui 0.8.1）：`plugins/baseui/web/index.html` 保留 `#search-form` / 引擎切换 / 侧栏搜索入口 DOM，作为整合包 `chrome: search` 的挂载容器；底座不提供 `tools.search`，`DefaultWebUIHost` 按 `_CAPABILITY_SERVICES` 从 bootstrap 的 `capabilities` 中剔除 `search`，壳据此隐藏搜索表单、快捷键提示与侧栏入口。只有整合包提供 `tools.search` 服务并注册 search chrome 模块后，搜索 UI 才可见并具备行为；底座不做纯网页搜索降级。
+- **搜索框边界**（baseui 0.8.1）：`plugins/baseui/web/index.html` 保留 `#search-form` / 侧栏搜索入口 DOM，作为插件 `chrome: search` 的挂载容器。底座不内置搜索服务；没有能力提供者时，`DefaultWebUIHost` 从 bootstrap 的 `capabilities` 中剔除 `search`，壳隐藏搜索表单、快捷键提示与侧栏入口。
 - 主题：`ctx.themes` 管 CSS 变量与当前主题，UI 只消费 `GET /api/theme.css`，不硬编码调色板。
   该路由由 `core.themes` 插件挂载（baseui 0.8.0）；调色板数据只有一份
   （`plugins/core_themes/palettes.py`），`services/webui/`（包）里不再保留 fallback 副本。baseui 也不再
@@ -204,7 +194,7 @@ baseui 0.8.0 起），只做 `ctx.provide` + 委派，不含业务逻辑。服�
   `z-index:1`。外壳表面（侧栏 / 内容区 / 顶部栏）用半透明底色透出背景，**对话框与弹层保持不透明**
   （可读性优先）。没有 `--trellis-bg-image` 时该层不绘制任何东西，视觉与 0.6.0 完全一致。
   背景有两个来源（用户导入 > 主题自带），存储 / 校验 / 路由契约见 `ctx-contracts.md` §5.3 与
-  `http-api.md` §8.5。
+  `http-api.md` §5.5。
 - 用户导入的背景图落在 `<home>/plugin-data/baseui/backgrounds/`（内容寻址、启动 prune），由 `baseui`
   自己的三条路由提供，随它赢得 `webui` 选举挂载、失位释放——第三方 UI 覆盖时不会继承这层存储接口。
 - **视图级配色**（baseui 0.8.0）：视图贡献可带 `theme` / `palette` / `scope`（`ctx-contracts.md` §5.2.1）。
@@ -245,9 +235,9 @@ disabled: []         # 禁用插件 id 列表
 insert: []           # 额外插件条目 [{id, module, config}]
 plugins:             # 每个插件 id → 该插件的**完整**配置对象
   baseui:
-    theme: yora.lastlight
-  folders:
-    roots: []
+    show_system: true
+  core.themes:
+    active: default
 ```
 
 **Patch 规则（必须逐字实现）**：
@@ -259,7 +249,7 @@ plugins:             # 每个插件 id → 该插件的**完整**配置对象
 5. `server.port`、`data.home` / `data.dir`、`logging.level` 属顶层字段，按标量覆盖。
 6. 任何一层解析失败 → `ConfigInvalidError`，启动中止并打印来源文件与 JSON Pointer。
 
-读取与写入必须原子：临时文件 + `os.replace`；写入前 `pydantic` 校验（`extra="forbid"`）；`schema_version` 不匹配 → `ConfigVersionError`（不做隐式迁移，M0 只支持 1）。
+读取与写入必须原子：临时文件 + `os.replace`；写入前 `pydantic` 校验（`extra="forbid"`）；`schema_version` 不匹配 → `ConfigVersionError`（不做隐式迁移，只支持 1）。
 
 ## 8. 启动序列
 
@@ -285,7 +275,7 @@ plugins:             # 每个插件 id → 该插件的**完整**配置对象
 
 ## 9. 关闭序列
 
-触发：托盘"退出"、`SIGINT`/`SIGTERM`、`--stop`、原生窗口关闭。托盘与原生窗口统一通过 `emit("app/stop/request", {reason})` 请求关停，由合成根转成有序关停。
+触发：托盘“退出”、`SIGINT`/`SIGTERM`、程序化停止、macOS 应用退出（Cmd+Q）。点击原生窗口关闭按钮**不会**触发关停——`shell` 把窗口隐藏到托盘；托盘“打开启动页”再唤回。托盘与显式退出入口统一通过 `emit("app/stop/request", {reason})` 请求关停，由合成根转成有序关停。
 
 1. `emit("app/stopping")`。
 2. 停 watcher / 定时器（`reload_queue` 停止接收新任务并排空）。
@@ -293,13 +283,12 @@ plugins:             # 每个插件 id → 该插件的**完整**配置对象
 4. Loader 逆序 dispose 全部插件（每个插件在自己的执行道上 dispose；先关闭该激活的 job scope
    并取消排队/运行中的任务，再按 `EffectStack` LIFO 回卷；等待协作 worker 退场上限 2 秒，执行道忙
    的插件记录后跳过，不拖住其他插件）。
-5. 配置若有未落盘变更 → 原子写回。
-6. 删除 `runtime/instance.json`，释放单实例锁。
-7. 退出码 0；任何 disposer 失败记 `DisposeReport` 但不改退出码（除非 `--strict`）。
+5. 删除 `runtime/instance.json`，释放单实例锁。
+6. 退出码 0；任何 disposer 失败记 `DisposeReport` 但不改退出码（除非 `--strict`）。
 
 ## 10. 启动失败策略矩阵
 
-`required` 判定：底座内置的 `baseui` 与 `core.themes` 为必需；`tray`/`shell` 与第三方插件为可选。可由配置 `plugins.<id>.required` 覆盖（仅允许把可选改必需）。整合包里的插件自带自己的 `required` 声明，底座不替它硬编码。
+`required` 判定：底座内置的 `baseui` 与 `core.themes` 为必需；`tray`/`shell` 与第三方插件为可选。可由配置 `plugins.<id>.required` 覆盖（仅允许把可选改必需）。第三方插件自带自己的 `required` 声明，底座不替它硬编码。
 
 | 失败形态 | 必需插件（启动） | 可选插件（启动） | 运行期重载 |
 |---|---|---|---|
@@ -332,8 +321,7 @@ plugins:             # 每个插件 id → 该插件的**完整**配置对象
 ├─ workbenches/              # 工作台预设 *.yml（一文件一预设；id == 文件名 stem）
 ├─ workbench-state.yml       # 工作台 effective priority override 表（仅此数据）
 ├─ plugin-data/              # 插件私有数据 <plugin_id>/（ctx.plugin_data_dir()）
-├─ cache/
-│  └─ icons/                 # 图标缓存 + index.json
+├─ cache/                    # 可丢弃的缓存（由插件自行使用）
 ├─ runtime/
 │  ├─ port.txt
 │  ├─ instance.json
@@ -348,17 +336,16 @@ plugins:             # 每个插件 id → 该插件的**完整**配置对象
 2. 配置层：`data.home`（新键）/ `data.dir`（兼容别名）；
 3. 环境变量 `YORA_HOME`，回退 `TRELLIS_HOME`（仅非空值生效）；
 4. **便携模式**：`--portable` 或 exe/包同目录存在 `portable.flag` → 全部数据落 `<app_dir>/data`（缓存 `<app_dir>/data/cache`）；
-5. 首次启动时保存的选择：`~/.yora/trellis-location.txt`（单行绝对路径）；
+5. 旧版保存的目录选择：`~/.yora/trellis-location.txt`（单行绝对路径，兼容读取）；
 6. 默认 Home：`~/.yora/trellis`。
 
 > 注：profile/user 两层配置本身就在 Home 里，因此其中的 `data.home` 不能把进程搬到别处（先有家才有配置）；实际生效的是 CLI、内置 defaults 与 `--set`。
 
-- **首次启动询问**：没有显式 Home（CLI/环境变量/配置/便携）、也没有已保存选择时，GUI 启动会弹出目录选择框，默认打开 `~/.yora/trellis`；取消也使用默认目录，选择结果写入 `~/.yora/trellis-location.txt`，后续启动不再询问。非交互/自动化场景不弹窗；`TRELLIS_NO_HOME_PROMPT=1` 可显式禁用。`--dump-config*` 只读命令不触发询问。
-- 旧数据**不自动迁移**：升级前位于 `~/.yora` 的内容保持原样，不会被新默认目录读取；用户可以在首次选择时手动指向旧目录。
+- **启动不再询问 Home**：没有显式 Home（CLI/环境变量/配置/便携）时直接使用 `~/.yora/trellis`，不弹目录选择框；`--home` / `YORA_HOME` / `--portable` 仍可手动覆盖。
+- 旧版保存的 `~/.yora/trellis-location.txt` 仍会作为兼容输入被读取；如存在且有效，它优先于默认 Home。旧数据**不自动迁移**，旧目录需自行指向或迁移。
 - 便携目录**不可写**（macOS `.app` 内部、Program Files）→ 回退到已保存选择或默认 Home `~/.yora/trellis`，写一条 `portable_dir_unwritable` 诊断并在 `/api/health.warnings` 暴露；不得静默失败。
 - 旧版平台目录（`%APPDATA%\Trellis\Launcher`、`~/Library/Application Support/Trellis/Launcher` 等）不再是默认值；`runtime.platform_dirs()` 仅保留给迁移工具。
 - 多实例天然隔离：不同 `--home` 落到不同 `instance_key()`，可同时运行 `--home ~/.yora-work` 与 `--home ~/.yora-game`。
-- 托盘菜单提供「打开数据目录」，调用 `ctx.paths` 打开当前 Home（无论默认、`--home` 还是首次选择得到的路径）。
 
 ### 11.2 路径与编码
 
@@ -381,14 +368,12 @@ plugins:             # 每个插件 id → 该插件的**完整**配置对象
 - 二次启动以 `instance.json` 为准（**不是**配置文件里的端口），避免"打开的是别人的页面"（原 C# 实现踩过的坑）。
 - 端口被占但锁可用（残留进程）→ 继续向后探测，不视为失败。
 
-### 11.5 图标与打开方式
+### 11.5 原生窗口与托盘
 
-> 注：本节涉及的 `ctx.icons` / `ctx.browsers` / `ctx.opener` 属于整合包服务，底座不提供；
-> 内容保留作为整合包契约参考。
-
-- `ctx.icons` 归一化所有来源为 PNG（最大边 256），落 `<home>/cache/icons/<icon_id>.png`，`icon_id` = `sha256(source_key)` 前 16 位；前端只认 `/api/icon/{icon_id}`。
-- Windows：`Shell32.ExtractIconExW` / `SHGetFileInfoW`（`ctypes`）；macOS：`.app` 读 `Contents/Resources/*.icns`，其它走 `sips -s format png`。
-- 打开方式：`ctx.opener` 是唯一出口——URL 经 `ctx.browsers` 解析目标浏览器，其余走系统默认（Windows `os.startfile`、macOS `open`）。
+- `shell` 可选，默认关闭；`plugins.shell.enabled=true` 时在启动阶段创建 pywebview 窗口，并通过 `app/main_loop` 接管主线程。
+- 关闭原生窗口只隐藏窗口、不退出进程；托盘保持可用。托盘“打开启动页”通过 `app/show/request` 唤回隐藏窗口；没有原生窗口（shell 未启用、pywebview 不可用或创建失败）时打开默认浏览器。
+- 托盘菜单只保留“打开启动页 / 退出”。只有托盘“退出”、`SIGINT`/`SIGTERM`、macOS Cmd+Q 等显式退出才结束进程。
+- shell 配置（启用 / 标题 / 尺寸等）在启动时生效；运行中保存配置会提示重启，不热重载窗口（pywebview 主窗口只能在启动阶段创建）。运行中停用 shell 插件会关闭窗口并回退到浏览器/托盘，不当作退出。
 - 托盘不可用（缺 `pystray` / macOS 权限）→ 降级为无托盘 + 浏览器标签，**不是启动失败**。
 
 ### 11.6 线程模型（T1b 起）
@@ -422,8 +407,7 @@ plugins:             # 每个插件 id → 该插件的**完整**配置对象
   激活卸载会取消排队/运行任务、等待协作 worker 最多 2 秒，旧代次提交得到 `ActivationClosedError`。
   因此插件不需要、也不应再起裸线程/`Timer`；仍会残留的 daemon worker 会记 `plugin.jobs_lingering`，
   这不是隔离或任意副作用清理的保证（进程隔离留给 T7）。
-- 另：`items` 注册表与图标缓存索引属于整合包，底座不提供；`reload_queue` 仍保留给网络/扫描等短小内核任务，
-  **不要**把 5 秒级插件工作放进 `reload_queue`（用 `ctx.jobs`）。
+- `reload_queue` 仍保留给网络/扫描等短小内核任务；**不要**把 5 秒级插件工作放进 `reload_queue`（用 `ctx.jobs`）。
 
 > **已知边界（T1c 暂缓，2026-12-15 人工确认）**：`apply()` 期间的 service、事件订阅、route、
 > asset、WebUI 贡献仍即时注册；失败会回卷，但其他插件可能短暂看到半成品。卡死的 `apply()` /
@@ -435,10 +419,10 @@ plugins:             # 每个插件 id → 该插件的**完整**配置对象
 
 - `logging` 统一 `trellis.*` 命名空间；默认 `INFO`，`--verbose` 开 `DEBUG`。
 - 文件日志 `<home>/logs/launcher.log`，`RotatingFileHandler`（2 MB × 3）。
-- 关键事件结构化（key=value，一行一条）：`boot`、`plugin.state`、`service.elect`、`scan.done`、`http.listen`、`shutdown`。
+- 关键事件结构化（key=value，一行一条）：`boot`、`plugin.state`、`service.elect`、`http.listen`、`shutdown`。
 - `--dump-config`：打印四层合成后的完整配置树，每段标注来源层与文件路径（供排障，格式稳定可 diff）；顶部 `home:` 段给出 `path` / `source`（`cli` / `config` / `env` / `portable` / `default_home`）/ `config_layer`。
 - `--dump-config-schema`：打印 JSON Schema（顶层 + 各插件 `Config`）。
-- `GET /api/health` 是外部唯一健康探针（[http-api.md §9](http-api.md)）。
+- `GET /api/health` 是外部唯一健康探针（[http-api.md §6](http-api.md)）。
 
 ## 13. 事件目录（`emit` 语义，供监听者使用）
 
@@ -446,16 +430,13 @@ plugins:             # 每个插件 id → 该插件的**完整**配置对象
 |---|---|---|
 | `app/ready` | `{port, version}` | HTTP 已监听、插件已激活 |
 | `app/stopping` | `{}` | 关停入口 |
-| `app/stop/request` | `{reason}` | 托盘"退出"/原生窗口关闭请求关停（由合成根转为 `app/stopping`） |
+| `app/stop/request` | `{reason}` | 托盘退出、信号、macOS 应用退出等请求关停（由合成根转为 `app/stopping`） |
 | `app/main_loop` | **bail** | `(app) -> bool \| None`：首个返回非 `None` 的插件接管主线程循环（`shell` 用它跑 pywebview）；返回 `None` 表示放弃，合成根回退到 `webbrowser.open` + 事件等待 |
+| `app/show/request` | `{}` | 托盘请求显示隐藏的原生窗口；`shell` 未运行时托盘回退到浏览器 |
 | `plugin/state` | `{plugin_id, state, error?}` | 任意状态迁移；`state` 包含公开瞬态 `applying` / `reloading` |
 | `service/elect` | `{key, winner, previous, candidates}` | 每次选举 |
-| `items/changed` | `{added, removed, changed, reason}` | 扫描合并完成后 |
 | `config/changed` | `{plugin_id, layer, restart_required}` | 配置落盘后 |
 | `theme/changed` | `{theme_id, mode}` | 激活主题变化 |
-| `scan/started` / `scan/finished` | `{reason}` / `{result}` | 扫描生命周期 |
-
-需要拦截/改写的场景用 `waterfall`（目前仅保留 `open/request` 一个运行时覆盖点：`(OpenRequest, next) -> OpenResult`，用于"打开前改写目标"插件）。
 
 > T1b：`plugin/state`、`service/elect`、`config/changed` 是**控制事件**——提交后按 owner 执行道异步投递，
 > 不再保证 `emit(...)` 返回时监听器已执行；其他 `emit` 事件保持原有调用线程同步语义。订阅者长期卡住时
@@ -468,12 +449,10 @@ plugins:             # 每个插件 id → 该插件的**完整**配置对象
 - 各平台原生构建；不交叉编译。
 - 版本号唯一来源：`pyproject.toml` 的 `project.version` → `trellis.__version__` 由构建注入或同源读取，`--version` 与 `/api/health.version` 必须一致。
 
-## 15. 里程碑边界
+## 15. 已知边界
 
-| 里程碑 | 内容 | 完成判定 |
-|---|---|---|
-| **M0** | 内核 + `config`/`plugins`/`http` + `items`/`scanner`/`icons`/`browsers`/`opener`/`themes`/`tools.search` + `baseui` + `folders` + `shortcuts` + 全部 HTTP 路由 | Windows 双击启动、网格可用、目录增删 2s 内刷新 |
-| **M1** | 托盘、便携模式、`--dump-config`、失败矩阵全绿、PyInstaller 双平台产物 | 两端产物可启动、单实例与端口回退正确 |
-| **M2** | 插件覆盖链 UI、widget/panel 生态、`shell`（pywebview）、能力缝插件（第三方 `icons`/`opener`） | 覆盖安装第三方 UI 后路由契约不破 |
-
-**实现顺序建议**：kernel → config → plugins → http → items/scanner → icons → browsers/opener → themes → search → baseui → folders/shortcuts → tray/shell。
+- **T1c 暂缓**：`apply()` 期间的服务、事件、路由、asset、WebUI 贡献仍即时注册；失败会回卷，但不是原子提交，也不能放弃或强杀卡住的激活。`webui` 覆盖仍保留最多 5 秒的旧执行道兼容等待。
+- **线程与隔离**：Python 线程不能强杀；`ctx.jobs` 的取消/超时是协作式的，忽略 token 的守护线程可能留下 `plugin.jobs_lingering` 告警，不等同于进程隔离。
+- **工作台回滚**：best-effort，不撤销插件外部副作用，不保证恢复原先 `failed`/`waiting` 的精确瞬态；不提供预设编辑、版本锁定或 active pointer。
+- **原生窗口**：`shell` 只能在启动阶段创建窗口/接管主线程；配置改动重启生效，运行中停用会回退浏览器/托盘。macOS Cmd+Q 与真实 WebView2/WKWebView 行为需要各平台真机验收。
+- **打包与测试**：pytest/Node 单测覆盖内核与 UI 逻辑；真实托盘、原生窗口、wheel/PyInstaller 产物和跨平台桌面行为不在自动化范围内。

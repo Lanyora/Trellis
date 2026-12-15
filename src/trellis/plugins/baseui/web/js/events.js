@@ -1,8 +1,8 @@
-/* `GET /api/events` client (http-api.md §9.2).
+/* `GET /api/events` client (http-api.md §6.2).
  *
- * SSE is the optimization; the 2 s `/api/items` polling in ItemsController is the
- * baseline. Any failure here only changes the connection indicator — the page
- * keeps working.
+ * SSE is an optional live-update optimization: any failure here only changes
+ * the connection indicator — the page keeps working. Integration plugins may
+ * emit additional whitelisted events.
  */
 
 export const WHITELIST = Object.freeze([

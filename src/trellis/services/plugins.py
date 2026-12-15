@@ -807,7 +807,7 @@ class DefaultPluginManager:
             config_layer = config_service.layer_of(plugin_id)
             try:
                 # Read-only content hash used as the ``expected_revision`` token
-                # for writes (``http-api.md`` §7.1).
+                # for writes (``http-api.md`` §4.1).
                 config_revision = config_service.revision(plugin_id)
             except TrellisError as exc:
                 logger.debug("config revision lookup failed id=%s: %s", plugin_id, exc)
@@ -989,7 +989,7 @@ def _info_from_error(exc: TrellisError) -> PluginErrorInfo:
     return PluginErrorInfo(code=exc.code, message=str(exc), traceback=None)
 
 
-# ── HTTP admin routes (http-api.md §7) ───────────────────────────────────────
+# ── HTTP admin routes (http-api.md §4) ───────────────────────────────────────
 
 
 def mount_plugin_api(ctx: Context, router: Any) -> Any:

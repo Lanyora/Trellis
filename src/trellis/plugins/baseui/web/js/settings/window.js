@@ -188,7 +188,7 @@ export function createSettingsWindow({
     const existing = mounted.get(section.id);
     if (existing) return existing;
     const container = ensureContainer(section.id);
-    // Integration packages (Trellis-work) ship their section body as a same-origin
+    // Integration plugins ship their section body as a same-origin
     // ES module preloaded by app.js: `mount(root, ctx)` fills the container.
     const module = sectionModules?.get?.(section.id) || null;
     const dynamicMount =

@@ -10,7 +10,7 @@ readme = "README.md"
 requires-python = ">=3.10"
 license = { text = "MIT" }
 authors = [{ name = "Lanyora" }]
-keywords = ["launcher", "startpage", "microkernel", "plugin"]
+keywords = ["microkernel", "plugin", "desktop", "webview"]
 classifiers = [
   "Programming Language :: Python :: 3",
   "Programming Language :: Python :: 3.10",
@@ -21,23 +21,17 @@ classifiers = [
   "Environment :: Web Environment",
 ]
 
-# Core runtime deps stay deliberately small: config validation, layered YAML
-# config, and HTTP client (favicon fetch / browser probes).
+# Core runtime deps stay deliberately small: config validation and layered YAML config.
 dependencies = [
   "pydantic>=2.10",
   "PyYAML>=6.0",
-  "httpx>=0.27",
 ]
 
 [project.optional-dependencies]
-# File-watching hot refresh (falls back to debounce-polling when absent).
-watch = ["watchdog>=4.0"]
-# Icon normalisation (PNG/ICO/.icns → PNG). Pure-stdlib PNG path is the fallback.
-icons = ["Pillow>=10.0"]
 # Optional native window (WebView2 on Windows, WKWebView on macOS).
 desktop = ["pywebview>=5.0"]
-# Optional tray/menubar host.
-tray = ["pystray>=0.19"]
+# Optional tray/menubar host; Pillow draws the tray icon.
+tray = ["pystray>=0.19", "Pillow>=10.0"]
 dev = [
   "pytest>=8.0",
   "pytest-cov>=5.0",
@@ -46,7 +40,7 @@ dev = [
 ]
 # Everything optional, for maintainers and full local runs.
 all = [
-  "trellis[watch,icons,desktop,tray]",
+  "trellis[desktop,tray]",
   "trellis[dev]",
 ]
 
@@ -110,7 +104,7 @@ disallow_untyped_defs = true
 # Optional dependencies without stub packages. They are imported lazily inside
 # the code paths that use them, so an untyped import is acceptable.
 [[tool.mypy.overrides]]
-module = ["yaml", "pystray"]
+module = ["yaml", "pystray", "PIL", "webview"]
 ignore_missing_imports = true
 
 [tool.coverage.run]
