@@ -43,7 +43,7 @@ from typing import Any
 
 import yaml
 
-from . import __version__, first_run
+from . import __version__
 from .kernel.context import Context
 from .kernel.errors import ConfigError, TrellisError
 from .kernel.loader import Loader
@@ -988,16 +988,8 @@ def run(argv: Sequence[str] | None = None, *, on_ready: Callable[[Launcher], Non
         print(f"trellis {__version__} (python {sys.version.split()[0]})", flush=True)
         return EXIT_OK
 
-    home_chooser: Callable[[Path], Path | None] | None = None
-    if (
-        not options.dump_config
-        and not options.dump_config_schema
-        and first_run.prompt_is_allowed()
-    ):
-        home_chooser = first_run.ask_home_directory
-
     try:
-        paths = resolve_options_paths(options, home_chooser=home_chooser)
+        paths = resolve_options_paths(options)
     except DataDirectoryError as exc:
         message = [
             "启动失败：Home 目录不可用（home directory unavailable）",

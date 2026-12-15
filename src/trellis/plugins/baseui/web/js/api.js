@@ -95,28 +95,11 @@ export async function request(path, options = {}) {
 }
 
 export const api = {
-  // items / scan / open (http-api.md §4)
-  items: (query) => request("/api/items", { query }),
-  scan: (body = { reason: "manual" }) => request("/api/scan", { method: "POST", body }),
-  open: (body) => request("/api/open", { method: "POST", body }),
-
-  // search engines / deep links (http-api.md §5)
-  engines: (query) => request("/api/search/engines", { query }),
-  saveEngine: (engine) => request("/api/search/engines", { method: "POST", body: engine }),
-  deleteEngine: (engineId) =>
-    request(`/api/search/engines/${encodeURIComponent(engineId)}`, { method: "DELETE" }),
-  launch: (engineId, values) =>
-    request("/api/search/launch", {
-      method: "POST",
-      body: { engine_id: engineId, values: values || {} },
-    }),
-
-  // browsers / folders (http-api.md §6)
-  browsers: (refresh = false) =>
-    request("/api/browsers", refresh ? { query: { refresh: "true" } } : undefined),
-  setDefaultBrowser: (body) => request("/api/browsers/default", { method: "PUT", body }),
+  // Scan directories are supplied by the integration package (Trellis-work).
+  // The built-in system view only calls this when the host declares the
+  // "folders" capability, so this is an optional integration hook rather than
+  // a base endpoint (the base itself does not serve /api/folders).
   folders: () => request("/api/folders"),
-  saveFolders: (roots) => request("/api/folders", { method: "PUT", body: { roots } }),
 
   // plugins / themes (http-api.md §7, §8)
   plugins: () => request("/api/plugins"),

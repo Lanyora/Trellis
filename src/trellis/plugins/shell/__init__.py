@@ -12,9 +12,10 @@ Behaviour:
   ``app/main_loop`` bail so ``webview.start()`` can run its native run loop
   (WebView2 on Windows, WKWebView on macOS, GTK/Qt on Linux) — pywebview refuses
   to run anywhere else;
-* closing the window emits ``app/stop/request``; a stop requested elsewhere
-  (tray, ``SIGINT``/``SIGTERM``) destroys the window so the loop returns and the
-  ordered shutdown can run;
+* closing the window hides it and keeps the process (and tray) alive; the tray
+  emits ``app/show/request`` to show the hidden window again. Only an explicit
+  app stop (tray Exit, ``SIGINT``/``SIGTERM``, or a macOS quit) destroys the
+  window and lets the ordered shutdown run;
 * every degradation is a diagnostic, never an exception: a missing dependency
   (``shell_unavailable``), a non-main thread (``shell_main_thread_required``) or a
   failed window (``shell_start_failed``) all leave the launcher running with the
@@ -23,12 +24,15 @@ Behaviour:
 
 from __future__ import annotations
 
+import inspect
 import logging
+import sys
 import threading
 from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from ...kernel.errors import PluginError
 from ...kernel.plugin import PluginMeta
 
 __all__ = ["PLUGIN", "Config", "apply"]
@@ -43,26 +47,51 @@ WATCH_INTERVAL_S = 0.2
 
 
 class Config(BaseModel):
-    """原生窗口选项（默认关闭：默认走浏览器标签）。"""
+    """原生窗口选项（默认关闭：默认走浏览器标签）。
+
+    pywebview can only create its window and own the main loop at launch, so
+    every field is startup-only: saving a change returns ``restart_required``
+    instead of hot-reloading the plugin (a reload would call ``create_window``
+    from the plugin lane and could tear down the running main loop).
+    """
 
     model_config = ConfigDict(extra="forbid", title="原生窗口壳")
 
     enabled: bool = Field(
         False,
         description="是否启用 pywebview 原生窗口；关闭时使用浏览器标签打开启动页。",
+        json_schema_extra={"restart_required": True},
     )
-    title: str = Field("Trellis", description="窗口标题。")
-    width: int = Field(1180, ge=320, le=7680, description="窗口宽度（像素）。")
-    height: int = Field(760, ge=240, le=4320, description="窗口高度（像素）。")
-    resizable: bool = Field(True, description="是否允许调整窗口大小。")
-    frameless: bool = Field(False, description="无边框窗口（自绘标题栏）。")
+    title: str = Field(
+        "Trellis", description="窗口标题。", json_schema_extra={"restart_required": True}
+    )
+    width: int = Field(
+        1180,
+        ge=320,
+        le=7680,
+        description="窗口宽度（像素）。",
+        json_schema_extra={"restart_required": True},
+    )
+    height: int = Field(
+        760,
+        ge=240,
+        le=4320,
+        description="窗口高度（像素）。",
+        json_schema_extra={"restart_required": True},
+    )
+    resizable: bool = Field(
+        True, description="是否允许调整窗口大小。", json_schema_extra={"restart_required": True}
+    )
+    frameless: bool = Field(
+        False, description="无边框窗口（自绘标题栏）。", json_schema_extra={"restart_required": True}
+    )
 
 
 PLUGIN = PluginMeta(
     id="shell",
     name="原生窗口壳",
     version="0.1.0",
-    description="可选 pywebview 独立窗口：连接本地 HTTP 启动页，关闭窗口即有序退出。",
+    description="可选 pywebview 独立窗口：连接本地 HTTP 启动页，关闭窗口隐藏到托盘，显式退出时才结束进程。",
     author="Lanyora",
     icon="window",
     requires_launcher=">=0.1.0",
@@ -70,6 +99,19 @@ PLUGIN = PluginMeta(
     inject=("http",),
     priority=0,
 )
+
+
+def _mac_app_is_quitting() -> bool:
+    """True when pywebview's ``closing`` event is part of a macOS app quit.
+
+    On macOS the red close button and Cmd+Q both arrive through pywebview's
+    single ``closing`` event. ``applicationShouldTerminate_`` is only in the
+    call stack for a real app quit (Cmd+Q / Dock Quit / logout), so let those
+    through instead of hiding the window and cancelling the quit.
+    """
+    if sys.platform != "darwin":
+        return False
+    return any(frame.function == "applicationShouldTerminate_" for frame in inspect.stack()[:12])
 
 
 def _diagnose(
@@ -100,6 +142,7 @@ class _ShellWindow:
         self._window: Any = None
         self._lock = threading.RLock()
         self._stop_watch = threading.Event()
+        self._allow_close = threading.Event()
         self._watcher: threading.Thread | None = None
         self._started = False
 
@@ -114,6 +157,7 @@ class _ShellWindow:
                 resizable=bool(self._config.resizable),
                 frameless=bool(self._config.frameless),
             )
+            self._window.events.closing += self._on_closing
             self._window.events.closed += self._on_window_closed
         except Exception:
             logger.exception("shell: creating the native window failed")
@@ -148,7 +192,19 @@ class _ShellWindow:
         finally:
             self._stop_watcher()
         logger.info("shell.window.loop_end")
-        return True
+        requested = getattr(launcher, "stop_requested", None)
+        if callable(requested):
+            requested = requested()
+        if requested:
+            return True
+        with self._lock:
+            window_still_exists = self._window is not None
+        # A destroyed window means the shell was disabled/reloaded: return None
+        # so the composite root falls back to the browser/tray instead of
+        # treating it as a shutdown. A still-existing window means pywebview's
+        # loop ended itself (e.g. macOS Cmd+Q calls NSApplication.stop_ without
+        # firing closing), so this is a real app exit.
+        return True if window_still_exists else None
 
     def _spawn_watcher(self, launcher: Any) -> None:
         if launcher is None:
@@ -177,14 +233,43 @@ class _ShellWindow:
                 self._destroy_window()
                 return
 
+    def _on_closing(self, *_args: Any) -> bool | None:
+        """Hide on the close button; allow only explicit app termination."""
+        if self._allow_close.is_set():
+            return None
+        if _mac_app_is_quitting():
+            try:
+                self._ctx.emit("app/stop/request", {"reason": "app_quit"})
+            except Exception:
+                logger.exception("shell: emitting the app quit request failed")
+            return None
+        with self._lock:
+            window = self._window
+        if window is not None:
+            try:
+                window.hide()
+            except Exception:
+                logger.exception("shell: hiding the window failed")
+        logger.info("shell.window.hidden")
+        return False
+
     def _on_window_closed(self, *_args: Any) -> None:
         logger.info("shell.window.closed")
+
+    def show(self, *_args: Any) -> None:
+        """Show the hidden native window again (tray "打开启动页")."""
+        with self._lock:
+            window = self._window
+        if window is None:
+            return
         try:
-            self._ctx.emit("app/stop/request", {"reason": "shell"})
+            window.show()
+            logger.info("shell.window.shown")
         except Exception:
-            logger.exception("shell: emitting the shutdown request failed")
+            logger.exception("shell: showing the window failed")
 
     def _destroy_window(self) -> None:
+        self._allow_close.set()
         with self._lock:
             window, self._window = self._window, None
         if window is None:
@@ -212,6 +297,21 @@ def apply(ctx: Any, config: Config) -> None:
         return
 
     try:
+        http = ctx.require("http")
+    except Exception:
+        _diagnose(ctx, "shell_unavailable", "ctx.http is not available; native window skipped")
+        logger.exception("shell: ctx.http unavailable")
+        return
+    if getattr(http, "ready", False):
+        # A running app has already offered app/main_loop; pywebview cannot
+        # create its master window from the plugin lane after launch. Refuse
+        # cleanly instead of raising inside pywebview's signal setup.
+        raise PluginError(
+            "the native window can only be started at launch; restart Trellis to apply the shell plugin",
+            details={"plugin_id": PLUGIN.id, "restart_required": True},
+        )
+
+    try:
         import webview
     except Exception as exc:
         _diagnose(
@@ -224,14 +324,7 @@ def apply(ctx: Any, config: Config) -> None:
         logger.info("shell.unavailable reason=%s", exc)
         return
 
-    try:
-        url = ctx.require("http").base_url
-    except Exception:
-        _diagnose(ctx, "shell_unavailable", "ctx.http is not available; native window skipped")
-        logger.exception("shell: ctx.http unavailable")
-        return
-
-    controller = _ShellWindow(ctx, config, f"{url}/", webview)
+    controller = _ShellWindow(ctx, config, f"{http.base_url}/", webview)
     if not controller.create():
         _diagnose(
             ctx,
@@ -244,3 +337,4 @@ def apply(ctx: Any, config: Config) -> None:
     # disposer, so the factory must return ``close`` rather than call it.
     ctx.effect(lambda: controller.close)
     ctx.on("app/main_loop", controller.claim)
+    ctx.on("app/show/request", controller.show)

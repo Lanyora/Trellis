@@ -1,44 +1,38 @@
-"""Tray menu actions exposed by the built-in tray plugin."""
+"""Tray menu: only “打开启动页” and “退出”.
+
+“打开启动页” shows a hidden native window when the shell plugin is active;
+without a native window it falls back to opening the browser.
+"""
 
 from __future__ import annotations
 
 import types
-from pathlib import Path
+import webbrowser
 from typing import Any
 
 import pytest
 
 
-class _FakePaths:
-    def __init__(self, calls: list[tuple[str, Any]]) -> None:
-        self.calls = calls
-
-    def resolve(self, key: str) -> Path:
-        self.calls.append(("resolve", key))
-        return Path("C:/trellis-data")
-
-    def open_path(self, path: Path) -> None:
-        self.calls.append(("open", path))
-
-
 class _FakeCtx:
-    def __init__(self, paths: _FakePaths) -> None:
-        self._paths = paths
+    def __init__(self, *, native: bool = False) -> None:
+        self.native = native
+        self.events: list[tuple[str, Any]] = []
+        self.http = types.SimpleNamespace(base_url="http://127.0.0.1:47777")
+
+    def has_listeners(self, event: str) -> bool:
+        return self.native and event == "app/show/request"
+
+    def emit(self, event: str, payload: Any = None) -> None:
+        self.events.append((event, payload))
 
     def require(self, key: str) -> Any:
-        if key != "paths":
-            raise LookupError(key)
-        return self._paths
+        if key == "http":
+            return self.http
+        raise LookupError(key)
 
 
-def test_tray_menu_has_open_data_dir_and_action_opens_home(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+def _controller(monkeypatch: pytest.MonkeyPatch, ctx: _FakeCtx) -> Any:
     from trellis.plugins import tray
-
-    calls: list[tuple[str, Any]] = []
-    fake_paths = _FakePaths(calls)
-    ctx = _FakeCtx(fake_paths)
 
     class FakeMenuItem:
         def __init__(self, text: str, action: Any, default: bool = False) -> None:
@@ -70,15 +64,69 @@ def test_tray_menu_has_open_data_dir_and_action_opens_home(
         Menu=FakeMenu, MenuItem=FakeMenuItem, Icon=FakeIcon
     )
     monkeypatch.setattr(tray, "_build_image", lambda _title: object())
-    config = tray.Config(enabled=True, tooltip="Trellis")
-    controller = tray._TrayController(ctx, config, fake_pystray)
-
+    controller = tray._TrayController(
+        ctx, tray.Config(enabled=True, tooltip="Trellis"), fake_pystray
+    )
     assert controller.start() is True
     thread = controller._thread
     if thread is not None:
         thread.join(timeout=2)
-    menu_items = [item for item in controller._icon.menu.items if isinstance(item, FakeMenuItem)]
-    target = next(item for item in menu_items if item.text == "打开数据目录")
-    target.action()
-    assert calls == [("resolve", "home_dir"), ("open", Path("C:/trellis-data"))]
-    controller.close()
+    return controller
+
+
+def _menu_items(controller: Any) -> list[Any]:
+    return [
+        item
+        for item in controller._icon.menu.items
+        if hasattr(item, "text")
+    ]
+
+
+def test_tray_menu_has_only_open_and_quit(monkeypatch: pytest.MonkeyPatch) -> None:
+    controller = _controller(monkeypatch, _FakeCtx())
+    try:
+        items = _menu_items(controller)
+        assert [item.text for item in items] == ["打开启动页", "退出"]
+        assert items[0].default is True
+    finally:
+        controller.close()
+
+
+def test_open_shows_native_window_when_shell_is_available(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    ctx = _FakeCtx(native=True)
+    opened: list[str] = []
+    monkeypatch.setattr(webbrowser, "open", lambda url: opened.append(url) or True)
+    controller = _controller(monkeypatch, ctx)
+    try:
+        _menu_items(controller)[0].action()
+        assert ctx.events == [("app/show/request", {})]
+        assert opened == []
+    finally:
+        controller.close()
+
+
+def test_open_falls_back_to_browser_without_native_window(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    ctx = _FakeCtx(native=False)
+    opened: list[str] = []
+    monkeypatch.setattr(webbrowser, "open", lambda url: opened.append(url) or True)
+    controller = _controller(monkeypatch, ctx)
+    try:
+        _menu_items(controller)[0].action()
+        assert ctx.events == []
+        assert opened == ["http://127.0.0.1:47777/"]
+    finally:
+        controller.close()
+
+
+def test_quit_requests_app_stop(monkeypatch: pytest.MonkeyPatch) -> None:
+    ctx = _FakeCtx()
+    controller = _controller(monkeypatch, ctx)
+    try:
+        _menu_items(controller)[1].action()
+        assert ctx.events == [("app/stop/request", {"reason": "tray"})]
+    finally:
+        controller.close()

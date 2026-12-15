@@ -592,16 +592,17 @@ function pluginConfigPanel(plugin, ctx, options, closeModal) {
       // 铁律 3：配置整段替换。草稿合并到冻结基线后整体提交，点击时不再 GET。
       const merged = { ...baseline, ...form.getValues() };
       const result = await api.savePluginConfig(plugin.id, merged, { expectedRevision });
-      if (result?.applied === false) {
-        fail("配置未生效", result.error || { code: "internal_error", message: "配置未生效" });
-        saveButton.disabled = false;
-        return;
-      }
       if (result?.restart_required) {
+        // The backend reports applied=false together with restart_required:
+        // the config is persisted, but the plugin must not be hot-reloaded.
         toast("配置已保存，重启后生效", {
           tone: "warn",
           detail: result.restart_reason || "restart_required",
         });
+      } else if (result?.applied === false) {
+        fail("配置未生效", result.error || { code: "internal_error", message: "配置未生效" });
+        saveButton.disabled = false;
+        return;
       } else {
         toast("配置已保存并生效", { tone: "ok" });
       }

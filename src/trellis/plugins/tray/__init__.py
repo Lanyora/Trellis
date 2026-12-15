@@ -6,8 +6,9 @@ startup failure") and ``docs/plugin-api.md`` §4 (no unmanaged threads).
 Behaviour:
 
 * ``pystray`` + ``Pillow`` available **and** a desktop session present → the tray
-  icon runs on its own daemon thread with the three documented actions
-  (打开启动页 / 重新扫描 / 退出);
+  icon runs on its own daemon thread with two actions (打开启动页 / 退出);
+  "打开启动页" shows an existing native window when the shell plugin has one,
+  otherwise it falls back to the browser;
 * dependency missing or no graphical session → degrade gracefully: one ``info``
   diagnostic (``tray_unavailable``) and no thread. Startup is **never** blocked
   or failed by the tray.
@@ -59,7 +60,7 @@ PLUGIN = PluginMeta(
     id="tray",
     name="系统托盘",
     version="0.1.0",
-    description="可选托盘/菜单栏图标：打开启动页、重新扫描、退出。缺少 pystray 时静默降级。",
+    description="可选托盘/菜单栏图标：打开启动页、退出。缺少 pystray 时静默降级。",
     author="Lanyora",
     icon="tray",
     requires_launcher=">=0.1.0",
@@ -123,8 +124,6 @@ class _TrayController:
                 pystray.MenuItem(
                     "打开启动页", self._open_launcher, default=bool(self._config.open_on_click)
                 ),
-                pystray.MenuItem("打开数据目录", self._open_data_dir),
-                pystray.MenuItem("重新扫描", self._rescan),
                 pystray.Menu.SEPARATOR,
                 pystray.MenuItem("退出", self._quit),
             )
@@ -170,6 +169,13 @@ class _TrayController:
     # ── menu actions ─────────────────────────────────────────────────────
     def _open_launcher(self, *_args: Any) -> None:
         try:
+            has_listeners = getattr(self._ctx, "has_listeners", None)
+            if callable(has_listeners) and has_listeners("app/show/request"):
+                self._ctx.emit("app/show/request", {})
+                return
+        except Exception:
+            logger.exception("tray: showing the native window failed")
+        try:
             url = self._ctx.require("http").base_url
         except Exception:
             logger.debug("tray: http host unavailable", exc_info=True)
@@ -180,27 +186,6 @@ class _TrayController:
             webbrowser.open(f"{url}/")
         except Exception:
             logger.exception("tray: opening the launcher URL failed")
-
-    def _open_data_dir(self, *_args: Any) -> None:
-        try:
-            paths = self._ctx.require("paths")
-            paths.open_path(paths.resolve("home_dir"))
-        except Exception:
-            logger.exception("tray: opening the data directory failed")
-
-    def _rescan(self, *_args: Any) -> None:
-        scanner = self._ctx.get("scanner")
-        if scanner is None:
-            _diagnose(self._ctx, "tray_scan_unavailable", "no scanner service is mounted")
-            return
-        try:
-            self._ctx.reload_queue.submit(
-                lambda: scanner.scan(reason="tray"), name="tray-scan"
-            )
-        except RuntimeError:  # pragma: no cover - shutdown race
-            logger.debug("tray: reload queue already closed")
-        except Exception:
-            logger.exception("tray: rescan request failed")
 
     def _quit(self, *_args: Any) -> None:
         logger.info("tray.quit requested")
