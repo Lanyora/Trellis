@@ -1,0 +1,234 @@
+/* Trellis start page — view content styles (baseui 0.5.0).
+ *
+ * Pure move out of the 0.4.0 monolithic `base.css` (P2-B): `#shell-main` /
+ * `.shell-view` scaffolding, the items view (filters / chips / card grid /
+ * item cards) and the system view (`.sys*`, `.kv*`).
+ *
+ * Loaded after `base.css` + `settings.css`, before `responsive.css`. View
+ * content and settings-window surfaces target disjoint elements, so their
+ * relative order is cascade-neutral (the split verification proves it).
+ * No CSS import at-rules, no external URL, colour only from `--trellis-*`.
+ */
+/* ── shell main / views ──────────────────────────────────────────────────── */
+
+.shell-main {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-gutter: stable;
+  outline: none;
+}
+
+.shell-view {
+  min-width: 0;
+  padding: 16px 20px 28px;
+}
+
+.view {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+}
+
+/* baseui 0.8.1: the system view is a reading column, not a full-bleed table —
+   long paths and badges stay aligned instead of stretching across the window. */
+.view.view-system {
+  width: 100%;
+  max-width: 880px;
+}
+
+.plugin-card__icon .plugin-icon {
+  width: 100%;
+  height: 100%;
+}
+
+.plugin-card__icon .icon-letter {
+  width: 100%;
+  height: 100%;
+}
+
+.view-message {
+  padding: 16px 20px 28px;
+}
+
+/* The content header is the single title source: views only contribute a
+   one-line status here plus their own tools. */
+.section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.section-head .view-subtitle {
+  min-width: 0;
+}
+
+.view-subtitle {
+  color: var(--trellis-muted);
+  font-size: 12px;
+}
+
+.section-head__tools {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+}
+
+/* ── filters / chips / cards (items view) ────────────────────────────────── */
+
+.filters {
+  display: grid;
+  gap: 8px;
+  padding-bottom: 12px;
+  border-bottom: var(--nx-hairline);
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 24px;
+  padding: 0 9px;
+  border: var(--nx-hairline);
+  border-radius: var(--nx-r-md);
+  background: transparent;
+  color: var(--trellis-ink-soft);
+  font-size: 12px;
+  cursor: pointer;
+  transition: background var(--nx-ease), color var(--nx-ease), border-color var(--nx-ease);
+}
+
+.chip:hover {
+  border-color: var(--trellis-line-strong);
+  background: var(--nx-tint);
+}
+
+/* Selection is a neutral tint, not an accent fill (reference screenshots). */
+.chip[aria-pressed="true"] {
+  border-color: var(--trellis-line-strong);
+  background: var(--nx-tint-strong);
+  color: var(--trellis-ink);
+  font-weight: 500;
+}
+
+.chip__count {
+  color: var(--trellis-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.chips--quiet .chip {
+  color: var(--trellis-muted);
+  font-size: 11.5px;
+}
+
+.icon-letter {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  color: var(--trellis-accent);
+  background: var(--trellis-accent-soft);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+
+/* ── system view (row lists, no card stack) ──────────────────────────────── */
+
+.sys {
+  display: grid;
+  gap: 20px;
+  min-width: 0;
+}
+
+.sys-group {
+  display: grid;
+  gap: 0;
+  min-width: 0;
+}
+
+.sys-group__title {
+  padding-bottom: 6px;
+  color: var(--trellis-muted);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.sys-group__empty {
+  padding: 8px 0;
+  color: var(--trellis-muted);
+  font-size: 12px;
+}
+
+.sys-group__meta {
+  color: var(--trellis-muted);
+  font-size: 12px;
+}
+
+.sys-group__actions {
+  margin-left: auto;
+  display: inline-flex;
+  gap: 6px;
+}
+
+.kv {
+  display: grid;
+  grid-template-columns: minmax(120px, 200px) minmax(0, 1fr);
+  gap: 6px 14px;
+  font-size: 12.5px;
+}
+
+.kv dt {
+  color: var(--trellis-muted);
+}
+
+.kv dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.kv--rows {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0;
+}
+
+.kv--rows .kv__row {
+  display: grid;
+  grid-template-columns: minmax(120px, 200px) minmax(0, 1fr);
+  align-items: baseline;
+  gap: 14px;
+  padding: 8px 2px;
+  border-bottom: var(--nx-hairline);
+}
+
+.kv--rows .kv__row:last-child {
+  border-bottom: 0;
+}
+
+.kv__row dt {
+  color: var(--trellis-muted);
+  font-size: 12px;
+}
+
+.kv__row dd {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+

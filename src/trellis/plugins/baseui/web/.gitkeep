@@ -1,0 +1,2 @@
+# baseui static bundle lives here (index.html, app.css, app.js, …).
+# Populated in M0; see docs/architecture.md § "UI 与客户端" and docs/http-api.md.

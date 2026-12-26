@@ -1,0 +1,84 @@
+# ── Python ───────────────────────────────────────────────────────────────
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+build/
+!/docs/build/
+develop-eggs/
+eggs/
+*.egg-info/
+*.egg
+pip-wheel-metadata/
+
+# ── Virtual environments ─────────────────────────────────────────────────
+.venv/
+venv/
+ENV/
+env/
+.python-version
+
+# ── Packaging / PyInstaller ──────────────────────────────────────────────
+/dist/
+/dist-exe/
+*.spec
+*.manifest
+*.pkg
+!packaging/*.spec
+wheels/
+# macOS source bundle: the build script is tracked, the generated tree/zip is not
+# (recreate any time with: python dist_mac/build_mac_bundle.py)
+/dist_mac/trellis-mac/
+/dist_mac/*.zip
+/dist_mac/.build-smoke/
+
+# ── Test / lint / type caches ────────────────────────────────────────────
+.pytest_cache/
+pytest-cache-files-*/
+.ruff_cache/
+.mypy_cache/
+.coverage
+.coverage.*
+htmlcov/
+coverage.xml
+
+# ── Frontend test tooling ────────────────────────────────────────────────
+node_modules/
+npm-debug.log*
+playwright-report/
+test-results/
+
+# ── Runtime data (never committed: user config, caches, icons, logs) ─────
+/data/
+/runtime/
+/plugins-local/
+port.txt
+launcher.log
+*.log
+icons-cache/
+**/__runtime__/
+
+# ── Secrets ──────────────────────────────────────────────────────────────
+.env
+.env.*
+!.env.example
+credentials*.yaml
+
+# ── Editors / OS ─────────────────────────────────────────────────────────
+.idea/
+.vscode/*
+!.vscode/extensions.json
+.DS_Store
+Thumbs.db
+desktop.ini
+*.lnk
+
+# ── Local agent instructions ─────────────────────────────────────────────
+/AGENTS.md
+
+# ── Local scratch ────────────────────────────────────────────────────────
+/tmp/
+/scratch/
+*.bak
+*.tmp
