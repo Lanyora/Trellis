@@ -95,8 +95,8 @@ http://127.0.0.1:{port}          # port 从 47600 起探测，见 architecture.m
 3. **Host**：若带 `Host` 头，必须解析为回环地址（防 DNS rebinding）。
 4. **Token（可选）**：`server.token` 非空时，所有请求必须带 `X-Trellis-Token: <token>`，否则 `403`。`GET /` 除外（首页需要 bootstrap token，通过 §3.1 的 bootstrap payload 注入）。
 5. **CSP**：首页响应带
-   `Content-Security-Policy: default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self'`
-   —— 因此 `Widget.es_module` / 主题 `url` 必须是同源相对路径。
+   `Content-Security-Policy: default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self'`
+   —— 因此 `Widget.es_module` / 主题 `url` 必须是同源相对路径。`'wasm-unsafe-eval'` 允许同源、已加载的脚本实例化 WebAssembly（例如语音合成、离线推理等目录插件，0.1.1 起），但不开放 JS `eval`/`Function`；后者仍需 `'unsafe-eval'`，本策略不包含。
 6. 请求体上限 **16 MiB**，超限 `413 payload_too_large`；响应体上限由各端点自述。
    （baseui 0.8.1 从 1 MiB 上调：导入背景图允许 ≤10 MiB 的原始文件，base64 后约 13.4 MiB。
    服务端在拒绝超大 body 后会**先读完再丢弃**（有界），这样浏览器能真正读到 413 而不是把
@@ -167,7 +167,7 @@ router.route("GET", "/api/example", handle_example)   # path_params 可处理 /{
 ### 3.1 `GET /` — 首页
 
 - **响应**：`200 text/html; charset=utf-8`，body = `ctx.webui.index_html()`。
-- **要求**：HTML 必须注入 bootstrap payload。默认形式是**惰性 JSON 数据岛**——`<script type="application/json">` 不会被执行，因此不受 §1.5 的 `script-src 'self'` 限制（可执行的内联脚本会被 CSP 拦截并在控制台报错）：
+- **要求**：HTML 必须注入 bootstrap payload。默认形式是**惰性 JSON 数据岛**——`<script type="application/json">` 不会被执行，因此不受 §1.5 的 `script-src 'self' 'wasm-unsafe-eval'` 限制（可执行的内联脚本会被 CSP 拦截并在控制台报错）：
 
 ```html
 <script type="application/json" id="trellis-boot-json">{"version":"0.1.0","port":47601,"token":null,"theme":"default","mode":"auto","capabilities":["settings","themes","widgets"],"prefs":{"density":"comfortable","background":{"url":null,"opacity":0.35,"blur":0,"position":"center"}},"branding":{"name":"Trellis","version_label":"v0.1.0","mark":null,"title_template":"{view} · {name}"},"contributions":[{"id":"system","title":"系统","order":20,"nav":true,"icon":null,"es_module":"/assets/contrib/views/system.js"}],"settings_sections":[],"chrome":{}}</script>
@@ -260,7 +260,7 @@ baseui 0.8.0 起，`contributions` 的**视图项**还恒带三个字段
 - **缓存**：URL 带 `?v=<hash>` → `public, max-age=31536000, immutable`；无 `v` → `no-cache`。
 - **安全**：`path` 分段解码后拒绝 `..`、绝对路径、盘符/反斜杠与 NUL；最终路径 `resolve()` 后必须仍在插件 `assets/` 内（符号链接逃逸同样 400）。
 - **错误**：路径穿越 → `400 invalid_request`；插件无 assets 或未注册 → `404 unknown_plugin_asset`；文件不存在 → `404 not_found`（纯文本，不打 HTML）。
-- **用途**：目录插件注册 `Widget(es_module="/plugin-assets/<plugin_id>/widget.js")` 时可直接被 baseui 加载（同源，满足 CSP `script-src 'self'`）。
+- **用途**：目录插件注册 `Widget(es_module="/plugin-assets/<plugin_id>/widget.js")` 时可直接被 baseui 加载（同源，满足 CSP `script-src 'self' 'wasm-unsafe-eval'`）。
 
 ---
 

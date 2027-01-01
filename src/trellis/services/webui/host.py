@@ -430,8 +430,8 @@ class DefaultWebUIHost:
 
         The payload travels in an inert JSON data island (``#trellis-boot-json``)
         instead of an executable inline script: the documented
-        ``script-src 'self'`` CSP blocks inline execution and logs a console
-        error, while a ``type="application/json"`` block is never executed at
+        ``script-src 'self' 'wasm-unsafe-eval'`` CSP blocks inline execution and
+        logs a console error, while a ``type="application/json"`` block is never executed at
         all. Pages that already carry the ``__TRELLIS_BOOT_JSON__`` marker keep
         working; a custom index without the marker gets the island injected
         before ``</head>``.

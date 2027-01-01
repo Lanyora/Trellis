@@ -19,8 +19,8 @@
   <link rel="stylesheet" href="/assets/css/responsive.css">
   <!-- The documented bootstrap payload (http-api.md §3.1) travels in an inert
        JSON data island, never an executable inline script: the documented
-       `script-src 'self'` CSP blocks inline execution (and logs a console
-       error), while a data block is never executed. boot.js reads
+       `script-src 'self' 'wasm-unsafe-eval'` CSP blocks inline execution (and
+       logs a console error), while a data block is never executed. boot.js reads
        `#trellis-boot-json`; both markers are replaced by index_html(). -->
   <script type="application/json" id="trellis-boot-json">__TRELLIS_BOOT_JSON__</script>
   <script type="module" src="/assets/js/app.js"></script>

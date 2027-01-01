@@ -8,7 +8,8 @@ Contract: ``docs/ctx-contracts.md`` §5, ``docs/architecture.md`` §6 and
 * ``index_html()`` reads ``index.html`` under the UI provider's explicit
   ``web_root`` and injects the bootstrap payload as an inert JSON data island
   (JSON-escaped so a token can never break out of the element; a data block is
-  never executed, so the documented ``script-src 'self'`` CSP stays intact);
+  never executed, so the documented ``script-src 'self' 'wasm-unsafe-eval'`` CSP
+  stays intact);
 * ``static()`` resolves a client asset under that ``web_root`` and refuses ``..``,
   absolute paths, drive letters, ``file:`` style schemes and symlink/junction
   escapes;

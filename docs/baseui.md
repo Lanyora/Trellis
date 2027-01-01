@@ -35,7 +35,7 @@
 
 ## 前端扩展协议（UI_API = 1）
 
-前端保持零构建：原生 HTML/CSS/ES Module，严格 `script-src 'self'` CSP；bootstrap 走惰性 JSON 数据岛，页面加载无 CSP 报错。
+前端保持零构建：原生 HTML/CSS/ES Module，严格 `script-src 'self' 'wasm-unsafe-eval'` CSP（仅额外允许同源已加载脚本实例化 WebAssembly，不开放 JS `eval`/`Function`）；bootstrap 走惰性 JSON 数据岛，页面加载无 CSP 报错。
 
 前端贡献是同源 ES module，由壳（`web/js/app.js`）在浏览器中加载。贡献模块必须导出数字 `UI_API` 和 `apply(ui)`；`UI_API` 主版本与壳不一致时直接拒绝加载，不做兼容猜测。壳交给贡献的 `ui` 门面提供 `register`、`whenSeat`、`entriesOf`、`subscribe`、`navigate` 等操作，贡献只能注册到壳已经声明的座位。
 

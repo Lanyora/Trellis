@@ -2,8 +2,9 @@
  *
  * The host page carries an inert JSON data island (`#trellis-boot-json`,
  * documented in http-api.md §3.1). Data blocks are never executed, so they are
- * not blocked by the documented `script-src 'self'` CSP and produce no console
- * noise — unlike the former inline `window.__TRELLIS_BOOT__` script. A host
+ * not blocked by the documented `script-src 'self' 'wasm-unsafe-eval'` CSP and
+ * produce no console noise — unlike the former inline `window.__TRELLIS_BOOT__`
+ * script. A host
  * that still injects that executable global (legacy custom index pages) is
  * honored too: when present it wins over the island.
  *

@@ -8,7 +8,8 @@
  * loaded in its own try/catch, and a failure renders an error card (id + phase +
  * reason + retry) in the shell diagnostics region while the shell and the other
  * contributions keep working. Nothing here touches the network — modules are
- * fetched by the browser with the page's own CSP (`script-src 'self'`).
+ * fetched by the browser with the page's own CSP
+ * (`script-src 'self' 'wasm-unsafe-eval'`).
  */
 
 import { UI_API_ROOT } from "./contract.js";

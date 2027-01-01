@@ -639,8 +639,8 @@ def test_shipped_index_has_boot_markers() -> None:
     assert "__TRELLIS_BOOT_JSON__" not in markup
     assert 'id="trellis-boot-json"' in markup
     assert '<script type="module" src="/assets/js/app.js">' in markup
-    # CSP `script-src 'self'`: the shipped page must not rely on an executable
-    # inline bootstrap; the payload is the inert JSON island.
+    # CSP `script-src 'self' 'wasm-unsafe-eval'`: the shipped page must not rely
+    # on an executable inline bootstrap; the payload is the inert JSON island.
     assert "<script>window.__TRELLIS_BOOT__" not in markup
     island = re.search(r'id="trellis-boot-json">(\{.*?\})</script>', markup, re.S)
     assert island is not None
@@ -1059,7 +1059,10 @@ def test_index_route_csp_and_no_store(web: WebHarness) -> None:
     assert response.status == 200
     assert response.headers["content-type"] == "text/html; charset=utf-8"
     assert response.headers["cache-control"] == "no-store"
-    assert response.headers["content-security-policy"] == CSP_POLICY
+    csp = response.headers["content-security-policy"]
+    assert csp == CSP_POLICY
+    assert "script-src 'self' 'wasm-unsafe-eval'" in csp
+    assert "'unsafe-eval'" not in csp
     body = response.body.decode("utf-8")
     assert 'id="trellis-boot-json"' in body
     assert "<script>window.__TRELLIS_BOOT__" not in body

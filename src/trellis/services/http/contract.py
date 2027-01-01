@@ -47,9 +47,13 @@ _MAX_DRAIN_BYTES = 64 * 1024 * 1024
 _DRAIN_TIMEOUT = 1.0
 
 #: Documented CSP for the index page (``http-api.md`` §1.5 rule 5).
+#: ``'wasm-unsafe-eval'`` lets already-loaded same-origin scripts instantiate
+#: WebAssembly (e.g. speech synthesis or offline inference in directory plugins)
+#: without opening JS ``eval``/``Function``; that would still require
+#: ``'unsafe-eval'``, which this policy deliberately omits.
 CSP_POLICY = (
     "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; "
-    "script-src 'self'; connect-src 'self'"
+    "script-src 'self' 'wasm-unsafe-eval'; connect-src 'self'"
 )
 
 LOOPBACK_HOSTNAMES = frozenset({"127.0.0.1", "localhost", "::1", "[::1]"})

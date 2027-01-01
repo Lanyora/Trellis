@@ -716,7 +716,10 @@ def test_html_responses_carry_the_documented_csp(harness: Harness) -> None:
     )
     response = harness.request("/")
     assert response.status == 200
-    assert response.headers["content-security-policy"] == CSP_POLICY
+    csp = response.headers["content-security-policy"]
+    assert csp == CSP_POLICY
+    assert "script-src 'self' 'wasm-unsafe-eval'" in csp
+    assert "'unsafe-eval'" not in csp
     assert response.headers["content-type"].startswith("text/html")
 
 
